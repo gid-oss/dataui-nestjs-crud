@@ -1033,6 +1033,12 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   }
 
   protected getFieldWithAlias(field: string, sort: boolean = false) {
+    // Cases 2 and `default` below return the field unquoted, so an unchecked
+    // field name reaches the SQL verbatim and can inject.
+    if (!this.isValidFieldName(field)) {
+      this.throwBadRequestException(`Invalid field name: "${field}"`);
+    }
+
     /* istanbul ignore next */
     const i = ['mysql', 'mariadb'].includes(this.dbName) ? '`' : '"';
     const cols = field.split('.');
@@ -1052,6 +1058,11 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       default:
         return cols.slice(cols.length - 2, cols.length).join('.');
     }
+  }
+
+  // A plain identifier or dot-separated identifiers, e.g. `name`, `relation.name`.
+  protected isValidFieldName(field: string): boolean {
+    return /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(field);
   }
 
   protected mapSort(sort: QuerySort[]) {
@@ -1256,7 +1267,9 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   }
 
   protected getColumnType(field: string): ColumnType {
-    const column = this.repo.metadata.ownColumns.find((col) => col.propertyName === field);
+    const column = this.repo.metadata.ownColumns.find(
+      (col) => col.propertyName === field,
+    );
     return column.type;
   }
 }
