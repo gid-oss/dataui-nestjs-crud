@@ -244,6 +244,86 @@ describe('#crud-typeorm', () => {
       });
     });
 
+    describe('#field name injection', () => {
+      // A field name crafted to break out of the WHERE clause and inject SQL.
+      const forged = '1=1) OR (Company.id';
+
+      it('should reject a forged field name in filter', (done) => {
+        const query = qb.setFilter({ field: forged, operator: 'notnull' }).query();
+        return request(server)
+          .get('/companies')
+          .query(query)
+          .end((_, res) => {
+            expect(res.status).toBe(400);
+            done();
+          });
+      });
+
+      it('should reject a forged field name in or', (done) => {
+        const query = qb
+          .setFilter({ field: 'name', operator: 'notnull' })
+          .setOr({ field: forged, operator: 'notnull' })
+          .query();
+        return request(server)
+          .get('/companies')
+          .query(query)
+          .end((_, res) => {
+            expect(res.status).toBe(400);
+            done();
+          });
+      });
+
+      it('should reject a forged field name in search (s)', (done) => {
+        const query = qb.search({ [forged]: { $notnull: true } }).query();
+        return request(server)
+          .get('/companies')
+          .query(query)
+          .end((_, res) => {
+            expect(res.status).toBe(400);
+            done();
+          });
+      });
+
+      it('should reject a forged field name in a join condition', (done) => {
+        const query = qb
+          .setJoin({ field: 'users', select: ['id'] })
+          .setFilter({ field: `users.${forged}`, operator: 'notnull' })
+          .query();
+        return request(server)
+          .get('/companies')
+          .query(query)
+          .end((_, res) => {
+            expect(res.status).toBe(400);
+            done();
+          });
+      });
+
+      it('should reject a forged field name in sort', (done) => {
+        const query = qb.sortBy({ field: forged, order: 'ASC' }).query();
+        return request(server)
+          .get('/companies')
+          .query(query)
+          .end((_, res) => {
+            expect(res.status).toBe(400);
+            done();
+          });
+      });
+
+      it('should still accept a legitimate dotted field name', (done) => {
+        const query = qb
+          .setJoin({ field: 'users', select: ['id'] })
+          .setFilter({ field: 'users.id', operator: 'notnull' })
+          .query();
+        return request(server)
+          .get('/companies')
+          .query(query)
+          .end((_, res) => {
+            expect(res.status).toBe(200);
+            done();
+          });
+      });
+    });
+
     describe('#query filter', () => {
       it('should return data with limit', (done) => {
         const query = qb.setLimit(4).query();
