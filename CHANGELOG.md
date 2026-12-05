@@ -1,3 +1,9 @@
+## [5.3.5] - 2026-12-05
+
+### Security
+
+- Fix SQL injection through client-supplied field names in `filter`, `or`, `s` and join conditions (GHSA-fpq6-mr59-mf28). `TypeOrmCrudService.getFieldWithAlias` now rejects any condition or sort field name that is not a plain or dotted identifier, before it reaches the query.
+
 ## [5.3.1] - 2023-11-10
 
 - 7377c0d - feat: add array operators
