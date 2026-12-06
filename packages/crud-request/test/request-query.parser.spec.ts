@@ -1,6 +1,7 @@
 import 'jest-extended';
 import { RequestQueryException } from '../src/exceptions/request-query.exception';
 import { ParamsOptions, ParsedRequestParams } from '../src/interfaces';
+import { RequestQueryBuilder } from '../src/request-query.builder';
 import { RequestQueryParser } from '../src/request-query.parser';
 import { QueryFilter, QueryJoin, QuerySort } from '../src/types';
 
@@ -571,6 +572,30 @@ describe('#request-query', () => {
         const query = { 'extra.foo.bar.hero': 'me' };
         const test = qp.parseQuery(query);
         expect(test.extra).toEqual({ foo: { bar: { hero: 'me' } } });
+      });
+
+      it('should ignore params without the extra prefix', () => {
+        const query = { foo: 'bar', 'extra.baz': 'qux' };
+        const test = qp.parseQuery(query);
+        expect(test.extra).toEqual({ baz: 'qux' });
+      });
+
+      it('should parse values the same way as other params', () => {
+        const query = { 'extra.num': '1', 'extra.bool': 'true', 'extra.nil': 'null' };
+        const test = qp.parseQuery(query);
+        expect(test.extra).toEqual({ num: 1, bool: true, nil: null });
+      });
+
+      it('should support the extra param name given as an array', () => {
+        const options = (RequestQueryBuilder as any)._options;
+        RequestQueryBuilder.setOptions({ paramNamesMap: { extra: ['extra.'] } });
+        try {
+          const query = { 'extra.foo': 'bar', other: 'baz' };
+          const test = RequestQueryParser.create().parseQuery(query);
+          expect(test.extra).toEqual({ foo: 'bar' });
+        } finally {
+          (RequestQueryBuilder as any)._options = options;
+        }
       });
 
       it('should set as number object', () => {
