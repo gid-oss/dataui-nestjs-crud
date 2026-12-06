@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "bootstrap-sha": "fe527eae4cdf7a211fdc53acbf4715edef80d9a8",
+  "include-component-in-tag": false,
+  "pull-request-title-pattern": "chore: release ${version}",
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Bug Fixes" },
+    { "type": "perf", "section": "Performance" },
+    { "type": "revert", "section": "Reverts" },
+    { "type": "docs", "section": "Documentation" },
+    { "type": "refactor", "section": "Refactoring", "hidden": true },
+    { "type": "test", "section": "Tests", "hidden": true },
+    { "type": "build", "section": "Build", "hidden": true },
+    { "type": "ci", "section": "CI", "hidden": true },
+    { "type": "style", "section": "Style", "hidden": true },
+    { "type": "chore", "section": "Chores", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "extra-files": [
+        { "type": "json", "path": "lerna.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "packages/crud/package.json", "jsonpath": "$.version" },
+        {
+          "type": "json",
+          "path": "packages/crud/package.json",
+          "jsonpath": "$.dependencies['@dataui/crud-request']"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud/package.json",
+          "jsonpath": "$.dependencies['@dataui/crud-util']"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud-request/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud-request/package.json",
+          "jsonpath": "$.dependencies['@dataui/crud-util']"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud-typeorm/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud-util/package.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    }
+  }
+}

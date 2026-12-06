@@ -1,8 +1,36 @@
+# Changelog
+
 ## [5.3.5] - 2026-12-05
 
 ### Security
 
 - Fix SQL injection through client-supplied field names in `filter`, `or`, `s` and join conditions (GHSA-fpq6-mr59-mf28). `TypeOrmCrudService.getFieldWithAlias` now rejects any condition or sort field name that is not a plain or dotted identifier, before it reaches the query.
+
+### Features
+
+- Export the reflection, Swagger and validation helpers of `@dataui/crud` (`R`, `Swagger`, `Validation`) from the package entry point ([#56](https://github.com/gid-oss/dataui-nestjs-crud/issues/56))
+
+### Bug Fixes
+
+- Cast the array of `$contArr` and `$intersectsArr` to the type of the column
+
+## [5.3.4] - 2024-04-09
+
+### Features
+
+- Add join conditions (`on` clause) to the query builder and the request parser
+
+## [5.3.3] - 2024-03-21
+
+### Bug Fixes
+
+- Remove duplicates from the selected columns ([#32](https://github.com/gid-oss/dataui-nestjs-crud/issues/32))
+
+## [5.3.2] - 2024-03-13
+
+### Bug Fixes
+
+- Combine `$and` and `$or` search conditions given as objects
 
 ## [5.3.1] - 2023-11-10
 

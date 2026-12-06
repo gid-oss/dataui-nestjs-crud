@@ -1,0 +1,27 @@
+name: Release Please
+
+# Keeps a "chore: release x.y.z" pull request up to date with the changelog and
+# the version bump. Merging that pull request creates the tag and the GitHub
+# Release. Publishing to npm stays a manual step, see CONTRIBUTING.md.
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
