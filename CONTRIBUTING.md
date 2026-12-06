@@ -56,7 +56,7 @@ Releases are prepared by [release-please](https://github.com/googleapis/release-
    The release pull request is regenerated on the next push to `master`. Do not edit `CHANGELOG.md` by hand on the release branch: the edit is lost when the pull request is regenerated.
 
 3. Merge the release pull request. This creates the `vx.y.z` tag and the GitHub Release, then the same workflow run tests and publishes the four packages to npm.
-4. Check the `publish` job of the `Release Please` workflow run. If it fails, fix the cause and use **Re-run failed jobs**: packages already published are skipped.
+4. Check the `publish` job of the `Release Please` workflow run. If it fails, fix the cause, then start the workflow by hand: Actions > Release Please > Run workflow, with the tag of the release (for example `v5.3.6`). Packages already published are skipped. **Re-run failed jobs** only helps when the workflow file itself did not need a fix, because a re-run uses the workflow file of the original commit.
 
 ### Publishing setup
 
