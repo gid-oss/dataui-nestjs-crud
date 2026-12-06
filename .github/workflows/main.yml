@@ -1,63 +1,49 @@
-# This is a basic workflow to help you get started with Actions
-
 name: Tests
 
-# Controls when the action will run.
 on:
-  # Triggers the workflow on push or pull request events but only for the master branch
   push:
     branches: [master]
   pull_request:
     branches: [master]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # This workflow contains a single job called "build"
   test:
-    # The type of runner that the job will run on
+    # Runs directly on the runner (no `container:`): the tests reach the
+    # databases on 127.0.0.1 through the ports published by docker compose.
     runs-on: ubuntu-latest
-    container: node:20
-    # env:
-    #   COMPOSE_FILE: ./docker-compose.yml
+    timeout-minutes: 20
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Runs a single command using the runners shell
-      - name: build docker db
-        run: docker compose up -d
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: yarn
 
-      - name: install
-        run: yarn install
+      - name: Start databases
+        run: docker compose up -d --wait
 
-      - name: build
+      - name: Install
+        run: yarn install --frozen-lockfile
+
+      - name: Build
         run: yarn build
 
-      - name: check docker
-        run: docker compose up -d
-
-      # Runs a set of commands using the runners shell
-      - name: tests
+      - name: Tests
         run: yarn test:coverage
 
-      - name: Coveralls Parallel
-        uses: coverallsapp/github-action@master
-        with:
-          github-token: ${{ secrets.github_token }}
-          flag-name: run-${{ matrix.test_number }}
-          parallel: true
+      - name: Database logs
+        if: failure()
+        run: docker compose logs --tail=100
 
-  coverage:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Coveralls coverage
-        uses: coverallsapp/github-action@master
-        with:
-          github-token: ${{ secrets.github_token }}
-          parallel-finished: true
+      - name: Coveralls
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
