@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.3.6](https://github.com/gid-oss/dataui-nestjs-crud/compare/v5.3.5...v5.3.6) (2026-12-06)
+
+
+### Bug Fixes
+
+* **crud-request:** keep all nested `extra` params sharing the same parent ([#82](https://github.com/gid-oss/dataui-nestjs-crud/issues/82)) ([bb98279](https://github.com/gid-oss/dataui-nestjs-crud/commit/bb9827943441c5f063d8c0569a6b7fef186bf65e))
+* **crud-request:** strip the configured prefix from `extra` params ([#83](https://github.com/gid-oss/dataui-nestjs-crud/issues/83)) ([56cf0e8](https://github.com/gid-oss/dataui-nestjs-crud/commit/56cf0e8753036f8ecc73bb572b99c05c299cdcb4))
+* **crud-request:** validate the conditions of a join `on` clause ([#81](https://github.com/gid-oss/dataui-nestjs-crud/issues/81)) ([dada7d2](https://github.com/gid-oss/dataui-nestjs-crud/commit/dada7d27ff1eb608035ef92bd6f4f90bf2f42829))
+* **crud-typeorm:** make `checkSqlInjection` independent of previous calls ([#86](https://github.com/gid-oss/dataui-nestjs-crud/issues/86)) ([efba9c3](https://github.com/gid-oss/dataui-nestjs-crud/commit/efba9c3b9799759bd17dc4833069593b8801499f))
+* **crud-typeorm:** stop `$contArr` and `$intersectsArr` from failing on relation fields ([#84](https://github.com/gid-oss/dataui-nestjs-crud/issues/84)) ([dee37a4](https://github.com/gid-oss/dataui-nestjs-crud/commit/dee37a4569802715f17c1647b0ecee4cb611647d))
+* **crud:** make `CrudResponseInterceptor` work on controllers without `@Crud` ([#85](https://github.com/gid-oss/dataui-nestjs-crud/issues/85)) ([829006a](https://github.com/gid-oss/dataui-nestjs-crud/commit/829006a7751641222c833a4295862d79589dee2c))
+
 ## [5.3.5] - 2026-12-05
 
 ### Security
