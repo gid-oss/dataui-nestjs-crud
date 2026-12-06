@@ -1208,12 +1208,12 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
 
       case '$contArr':
         this.checkFilterIsArray(cond);
-        str = `${field} @> ARRAY[:...${param}]::${this.getColumnType(cond.field)}[]`;
+        str = `${field} @> ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
         break;
 
       case '$intersectsArr':
         this.checkFilterIsArray(cond);
-        str = `${field} && ARRAY[:...${param}]::${this.getColumnType(cond.field)}[]`;
+        str = `${field} && ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
         break;
 
       /* istanbul ignore next */
@@ -1266,10 +1266,35 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return field;
   }
 
+  /**
+   * Type of a column, given as `column` or as `relation.column`.
+   * Returns `undefined` when the column or one of the relations is unknown.
+   */
   protected getColumnType(field: string): ColumnType {
-    const column = this.repo.metadata.ownColumns.find(
-      (col) => col.propertyName === field,
-    );
-    return column.type;
+    const path = field.split('.');
+    const propertyName = path.pop();
+    let metadata = this.repo.metadata;
+
+    for (const relationName of path) {
+      const relation = metadata.relations.find(
+        (rel) => rel.propertyName === relationName,
+      );
+      if (!relation) {
+        return undefined;
+      }
+      metadata = relation.inverseEntityMetadata;
+    }
+
+    const column = metadata.ownColumns.find((col) => col.propertyName === propertyName);
+    return column ? column.type : undefined;
+  }
+
+  /**
+   * Cast of the array given to `$contArr` and `$intersectsArr`.
+   * Empty when the type of the column is not known as a database type name.
+   */
+  protected getArrayTypeCast(field: string): string {
+    const type = this.getColumnType(field);
+    return typeof type === 'string' ? `::${type}[]` : '';
   }
 }
