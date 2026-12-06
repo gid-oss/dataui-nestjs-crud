@@ -9,6 +9,14 @@ name: Release Please
 on:
   push:
     branches: [master]
+  # Publishes an existing release again, for example after a failed publish:
+  # Actions > Release Please > Run workflow, with the tag of the release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to publish to npm, for example v5.3.6
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +27,7 @@ concurrency:
 
 jobs:
   release-please:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -33,11 +42,12 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
 
-  # Runs only in the workflow run that created the release. If it fails, use
-  # "Re-run failed jobs": packages already published are skipped.
+  # Runs in the workflow run that created the release, or when the workflow is
+  # started by hand with a tag. Packages already published are skipped, so it
+  # is safe to run again after a partial failure.
   publish:
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.release_created == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -47,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -62,14 +72,23 @@ jobs:
       - name: Start databases
         run: docker compose up -d --wait
 
+      # setup-node writes an .npmrc that reads NODE_AUTH_TOKEN. npm ignores the
+      # variable when it is missing, but yarn 1 fails, so the yarn steps get an
+      # empty one. The publish step leaves it unset and authenticates with OIDC.
       - name: Install
         run: yarn install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ''
 
       - name: Build
         run: yarn rebuild
+        env:
+          NODE_AUTH_TOKEN: ''
 
       - name: Tests
         run: yarn test:coverage
+        env:
+          NODE_AUTH_TOKEN: ''
 
       - name: Publish to npm
         run: |
