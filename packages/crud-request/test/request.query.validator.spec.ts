@@ -128,6 +128,31 @@ describe('#request-query', () => {
       it('should pass with an empty on clause', () => {
         expect(validateJoin({ field: 'foo', on: [] })).toBeUndefined();
       });
+      it('should throw when on is not an array', () => {
+        expect(() => validateJoin({ field: 'foo', on: 'bar' as any })).toThrowError(
+          RequestQueryException,
+        );
+        expect(() => validateJoin({ field: 'foo', on: {} as any })).toThrowError(
+          'Invalid join on. Array of conditions expected',
+        );
+        expect(() => validateJoin({ field: 'foo', on: null })).toThrowError(
+          'Invalid join on. Array of conditions expected',
+        );
+      });
+      it('should throw when a condition of the on clause is invalid', () => {
+        expect(() =>
+          validateJoin({ field: 'foo', on: [{ field: '', operator: '$eq' }] }),
+        ).toThrowError('Invalid field type in filter condition. String expected');
+        expect(() =>
+          validateJoin({
+            field: 'foo',
+            on: [
+              { field: 'foo.bar', operator: '$eq', value: 1 },
+              { field: 'foo.baz', operator: 'unknown' },
+            ],
+          }),
+        ).toThrowError(RequestQueryException);
+      });
       it('should pass with a valid on clause', () => {
         expect(
           validateJoin({
