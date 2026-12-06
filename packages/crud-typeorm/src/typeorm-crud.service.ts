@@ -1256,8 +1256,11 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     /* istanbul ignore else */
     if (this.sqlInjectionRegEx.length) {
       for (let i = 0; i < this.sqlInjectionRegEx.length; i++) {
+        const regex = this.sqlInjectionRegEx[i];
+        // an expression with the global flag keeps its position between calls
+        regex.lastIndex = 0;
         /* istanbul ignore else */
-        if (this.sqlInjectionRegEx[i].test(field)) {
+        if (regex.test(field)) {
           this.throwBadRequestException(`SQL injection detected: "${field}"`);
         }
       }

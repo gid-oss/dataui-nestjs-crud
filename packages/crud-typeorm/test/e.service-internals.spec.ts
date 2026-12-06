@@ -377,17 +377,31 @@ describe('#crud-typeorm', () => {
       it.each(["name'", 'name--', 'name#', 'name=1;', "name' or", "name'union"])(
         'should throw on %s',
         (value) => {
-          // a new instance each time: the expressions are global and keep their state
-          const fresh: any = new ProjectsService(service.repo);
-          expect(() => fresh.checkSqlInjection(value)).toThrowError(BadRequestException);
+          expect(() => service.checkSqlInjection(value)).toThrowError(
+            BadRequestException,
+          );
         },
       );
 
       it('should include the field in the message', () => {
-        const fresh: any = new ProjectsService(service.repo);
-        expect(() => fresh.checkSqlInjection('name--')).toThrowError(
+        expect(() => service.checkSqlInjection('name--')).toThrowError(
           'SQL injection detected: "name--"',
         );
+      });
+
+      it('should give the same result when called again on the same instance', () => {
+        const long = 'aaaaaaaaaaaaaaaaaaaaaaaa--';
+        expect(() => service.checkSqlInjection(long)).toThrowError(BadRequestException);
+        // a shorter value used to be accepted right after a longer one was rejected
+        expect(() => service.checkSqlInjection('name--')).toThrowError(
+          BadRequestException,
+        );
+        expect(() => service.checkSqlInjection('name--')).toThrowError(
+          BadRequestException,
+        );
+        expect(service.checkSqlInjection('Project.name')).toBe('Project.name');
+        expect(() => service.checkSqlInjection("x'")).toThrowError(BadRequestException);
+        expect(() => service.checkSqlInjection("'")).toThrowError(BadRequestException);
       });
     });
 
