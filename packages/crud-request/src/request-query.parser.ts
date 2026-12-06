@@ -235,7 +235,8 @@ export class RequestQueryParser implements ParsedRequestParams {
     const extraKeys = Object.keys(this._query || {})
       .filter((k) => params.find((p) => k?.startsWith(p)))
       .reduce((o, k) => {
-        const key = k.replace('extra.', '');
+        const prefix = params.find((p) => k.startsWith(p));
+        const key = k.slice(prefix.length);
         this.parseDotChainToObject(this._query[k], key, o);
         return o;
       }, {});

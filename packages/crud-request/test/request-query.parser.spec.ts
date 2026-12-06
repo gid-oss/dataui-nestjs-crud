@@ -586,6 +586,41 @@ describe('#request-query', () => {
         expect(test.extra).toEqual({ num: 1, bool: true, nil: null });
       });
 
+      describe('#custom extra param names', () => {
+        let options: any;
+
+        beforeEach(() => {
+          options = (RequestQueryBuilder as any)._options;
+        });
+
+        afterEach(() => {
+          (RequestQueryBuilder as any)._options = options;
+        });
+
+        it('should strip a custom prefix', () => {
+          RequestQueryBuilder.setOptions({ paramNamesMap: { extra: 'meta.' } });
+          const query = { 'meta.foo': 'bar', 'meta.a.b': '1', 'extra.baz': 'qux' };
+          const test = RequestQueryParser.create().parseQuery(query);
+          expect(test.extra).toEqual({ foo: 'bar', a: { b: 1 } });
+        });
+
+        it('should strip each prefix of a list', () => {
+          RequestQueryBuilder.setOptions({
+            paramNamesMap: { extra: ['extra.', 'meta.'] },
+          });
+          const query = { 'extra.foo': 'bar', 'meta.baz': '1', other: 'x' };
+          const test = RequestQueryParser.create().parseQuery(query);
+          expect(test.extra).toEqual({ foo: 'bar', baz: 1 });
+        });
+
+        it('should only strip the prefix at the start of the name', () => {
+          RequestQueryBuilder.setOptions({ paramNamesMap: { extra: 'meta.' } });
+          const query = { 'meta.extra.foo': 'bar', 'meta.a.meta.b': '1' };
+          const test = RequestQueryParser.create().parseQuery(query);
+          expect(test.extra).toEqual({ extra: { foo: 'bar' }, a: { meta: { b: 1 } } });
+        });
+      });
+
       it('should support the extra param name given as an array', () => {
         const options = (RequestQueryBuilder as any)._options;
         RequestQueryBuilder.setOptions({ paramNamesMap: { extra: ['extra.'] } });
