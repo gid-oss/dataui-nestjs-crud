@@ -2,7 +2,10 @@ name: Release Please
 
 # Keeps a "chore: release x.y.z" pull request up to date with the changelog and
 # the version bump. Merging that pull request creates the tag and the GitHub
-# Release. Publishing to npm stays a manual step, see CONTRIBUTING.md.
+# Release, then publishes the packages to npm. See CONTRIBUTING.md.
+#
+# The file name is part of the npm trusted publisher configuration of each
+# package: renaming this file breaks publishing until npm is updated.
 on:
   push:
     branches: [master]
@@ -22,6 +25,64 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
 
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+
+  # Runs only in the workflow run that created the release. If it fails, use
+  # "Re-run failed jobs": packages already published are skipped.
+  publish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC), no npm token is stored
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # trusted publishing needs npm 11.5.1 or later
+      - name: Update npm
+        run: npm install -g npm@11 && npm --version
+
+      - name: Start databases
+        run: docker compose up -d --wait
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
+      - name: Build
+        run: yarn rebuild
+
+      - name: Tests
+        run: yarn test:coverage
+
+      - name: Publish to npm
+        run: |
+          set -euo pipefail
+          # dependencies first
+          for pkg in crud-util crud-request crud crud-typeorm; do
+            cd "$GITHUB_WORKSPACE/packages/$pkg"
+            name=$(node -p "require('./package.json').name")
+            version=$(node -p "require('./package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published, skipping"
+            else
+              echo "Publishing $name@$version"
+              npm publish
+            fi
+          done

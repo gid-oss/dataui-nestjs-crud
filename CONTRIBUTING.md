@@ -55,18 +55,37 @@ Releases are prepared by [release-please](https://github.com/googleapis/release-
 
    The release pull request is regenerated on the next push to `master`. Do not edit `CHANGELOG.md` by hand on the release branch: the edit is lost when the pull request is regenerated.
 
-3. Merge the release pull request. This creates the `vx.y.z` tag and the GitHub Release.
-4. Publish to npm from an up-to-date `master` (you need to be logged in with publish rights on the `@dataui` scope):
+3. Merge the release pull request. This creates the `vx.y.z` tag and the GitHub Release, then the same workflow run tests and publishes the four packages to npm.
+4. Check the `publish` job of the `Release Please` workflow run. If it fails, fix the cause and use **Re-run failed jobs**: packages already published are skipped.
 
-   ```shell
-   git checkout master && git pull
-   docker compose up -d --wait
-   yarn install --frozen-lockfile
-   yarn test:coverage
-   yarn release:publish
-   ```
+### Publishing setup
 
-   `yarn release:publish` rebuilds and publishes the versions already written in the `package.json` files. Do not use `yarn pub` after a release pull request: it would bump the versions a second time.
+Packages are published with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers): the workflow authenticates with OIDC and no npm token is stored in the repository. Each of the four packages has a trusted publisher configured on npmjs.com (package > Settings > Trusted publishing):
+
+| Field                | Value                |
+| -------------------- | -------------------- |
+| Publisher            | GitHub Actions       |
+| Organization or user | `gid-oss`            |
+| Repository           | `dataui-nestjs-crud` |
+| Workflow filename    | `release-please.yml` |
+| Environment name     | empty                |
+| Allowed actions      | `npm publish`        |
+
+Renaming the workflow file, the repository or the organization breaks publishing until these settings are recreated.
+
+### Publishing by hand
+
+If the workflow cannot publish, publish from an up-to-date `master` (you need to be logged in with publish rights on the `@dataui` scope):
+
+```shell
+git checkout master && git pull
+docker compose up -d --wait
+yarn install --frozen-lockfile
+yarn test:coverage
+yarn release:publish
+```
+
+`yarn release:publish` rebuilds and publishes the versions already written in the `package.json` files. Do not use `yarn pub` after a release pull request: it would bump the versions a second time.
 
 ### Notes
 
