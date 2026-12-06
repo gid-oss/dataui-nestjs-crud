@@ -574,6 +574,38 @@ describe('#request-query', () => {
         expect(test.extra).toEqual({ foo: { bar: { hero: 'me' } } });
       });
 
+      it('should merge nested keys sharing the same parent', () => {
+        const query = { 'extra.a.b': '1', 'extra.a.c': '2', 'extra.d': '3' };
+        const test = qp.parseQuery(query);
+        expect(test.extra).toEqual({ a: { b: 1, c: 2 }, d: 3 });
+      });
+
+      it('should merge deeply nested keys sharing the same parents', () => {
+        const query = {
+          'extra.a.b.c': 'x',
+          'extra.a.b.d': 'y',
+          'extra.a.e': 'z',
+        };
+        const test = qp.parseQuery(query);
+        expect(test.extra).toEqual({ a: { b: { c: 'x', d: 'y' }, e: 'z' } });
+      });
+
+      it('should replace a value by an object when a nested key comes after', () => {
+        const query = { 'extra.a': '1', 'extra.a.b': '2' };
+        const test = qp.parseQuery(query);
+        expect(test.extra).toEqual({ a: { b: 2 } });
+      });
+
+      it('should not write to the prototype of objects', () => {
+        const query = {
+          'extra.__proto__.polluted': 'yes',
+          'extra.constructor.prototype.polluted': 'yes',
+        };
+        qp.parseQuery(query);
+        expect(({} as any).polluted).toBeUndefined();
+        expect((Object.prototype as any).polluted).toBeUndefined();
+      });
+
       it('should ignore params without the extra prefix', () => {
         const query = { foo: 'bar', 'extra.baz': 'qux' };
         const test = qp.parseQuery(query);

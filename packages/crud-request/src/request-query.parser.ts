@@ -255,7 +255,14 @@ export class RequestQueryParser implements ParsedRequestParams {
     if (key.includes('.')) {
       const keys = key.split('.');
       const firstKey = keys.shift();
-      result[firstKey] = {};
+      // keep the object built by a previous key sharing the same parent
+      const hasOwnObject =
+        Object.prototype.hasOwnProperty.call(result, firstKey) &&
+        isObject(result[firstKey]) &&
+        !Array.isArray(result[firstKey]);
+      if (!hasOwnObject) {
+        result[firstKey] = {};
+      }
       this.parseDotChainToObject(data, keys.join('.'), result[firstKey]);
     } else {
       result[key] = this.parseValue(data);
