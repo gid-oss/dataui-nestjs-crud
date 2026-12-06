@@ -106,11 +106,7 @@ yarn test:coverage
 
 ## Make a release
 
-- Merge a PR on master.
-- Pull and checkout master
-- Update Changelog and commit
-- Run tests `docker-compose up -d && yarn rebuild && yarn test:coverage`
-- Run `yarn pub` - this will publish on the npm repo (need to be logged under dataui `yarn login`)
+The changelog and the version bump are prepared by [release-please](https://github.com/googleapis/release-please) from the commit messages. See [CONTRIBUTING.md](CONTRIBUTING.md) for the commit convention and the release steps.
 
 ## Support
 
