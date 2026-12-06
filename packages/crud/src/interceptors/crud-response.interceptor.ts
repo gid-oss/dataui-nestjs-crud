@@ -57,7 +57,8 @@ export class CrudResponseInterceptor
     const req = context.switchToHttp().getRequest();
     const { crudOptions, action } = this.getCrudInfo(context);
     const { serialize } = crudOptions;
-    const dto = serialize[actionToDtoNameMap[action]];
+    // no serialize options on a controller without @Crud
+    const dto = serialize?.[actionToDtoNameMap[action]];
     const isArray = Array.isArray(data);
 
     const options: ClassTransformOptions = {};
