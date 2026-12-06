@@ -1,5 +1,3 @@
-version: '3'
-
 networks:
   nestjsx_crud:
 
@@ -13,6 +11,11 @@ services:
       POSTGRES_USER: root
       POSTGRES_PASSWORD: root
       POSTGRES_DB: nestjsx_crud
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U root -d nestjsx_crud']
+      interval: 5s
+      timeout: 5s
+      retries: 20
     networks:
       - nestjsx_crud
 
@@ -26,6 +29,12 @@ services:
       MYSQL_USER: nestjsx_crud
       MYSQL_PASSWORD: nestjsx_crud
       MYSQL_ROOT_PASSWORD: nestjsx_crud
+    healthcheck:
+      # Over TCP: the socket also answers during the image's temporary init server.
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -P 3306 -unestjsx_crud -pnestjsx_crud --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
     ulimits:
       nproc: 65535
       nofile:
@@ -37,5 +46,10 @@ services:
     ports:
       - 6399:6379
     command: redis-server
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
     networks:
       - nestjsx_crud
