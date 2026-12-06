@@ -307,6 +307,66 @@ describe('#crud-typeorm', () => {
         expect(service.getColumnType('description')).toBe('text');
         expect(service.getColumnType('isActive')).toBe('boolean');
       });
+
+      it('should return the type of a column of a relation', () => {
+        expect(service.getColumnType('company.name')).toBe('varchar');
+        expect(service.getColumnType('company.description')).toBe('text');
+      });
+
+      it('should return the type of a column of a nested relation', () => {
+        expect(service.getColumnType('company.users.email')).toBe('varchar');
+        expect(service.getColumnType('company.users.isActive')).toBe('boolean');
+      });
+
+      it('should return undefined for an unknown column or relation', () => {
+        expect(service.getColumnType('unknown')).toBeUndefined();
+        expect(service.getColumnType('company.unknown')).toBeUndefined();
+        expect(service.getColumnType('unknown.name')).toBeUndefined();
+        expect(service.getColumnType('company.unknown.name')).toBeUndefined();
+      });
+    });
+
+    describe('#array operators', () => {
+      const map = (name: string, operator: string) =>
+        service.mapOperatorsToQuery({ field: name, operator, value: ['a'] }, 'p').str;
+
+      it('should cast to the type of a column of a relation', () => {
+        expect(map('company.name', '$contArr')).toBe(
+          'company.name @> ARRAY[:...p]::varchar[]',
+        );
+        expect(map('company.name', '$intersectsArr')).toBe(
+          'company.name && ARRAY[:...p]::varchar[]',
+        );
+      });
+
+      it('should not cast when the column is unknown', () => {
+        expect(map('company.unknown', '$contArr')).toBe(
+          'company.unknown @> ARRAY[:...p]',
+        );
+        expect(map('company.unknown', '$intersectsArr')).toBe(
+          'company.unknown && ARRAY[:...p]',
+        );
+      });
+
+      it('should not cast when the column has no explicit type', () => {
+        expect(service.getColumnType('companyId')).not.toBeString();
+        expect(map('companyId', '$contArr')).toBe(
+          `${field('companyId')} @> ARRAY[:...p]`,
+        );
+        expect(map('companyId', '$intersectsArr')).toBe(
+          `${field('companyId')} && ARRAY[:...p]`,
+        );
+      });
+
+      it('should build a query filtering on a column of a relation', async () => {
+        const parser = RequestQueryParser.create();
+        parser.parseQuery({ join: 'company' });
+        parser.search = { 'company.name': { $contArr: ['a'] } };
+        const builder = await service.createBuilder(parser.getParsed(), {
+          query: { join: { company: {} } },
+        });
+        expect(builder.getSql()).toContain('::varchar[]');
+      });
     });
 
     describe('#checkSqlInjection', () => {
