@@ -1,7 +1,7 @@
 {
   "name": "@dataui/crud-typeorm",
   "description": "NestJs CRUD for RESTful APIs - TypeORM",
-  "version": "5.3.6",
+  "version": "6.0.0",
   "license": "MIT",
   "main": "lib/index.js",
   "typings": "lib/index.d.ts",
@@ -40,12 +40,12 @@
     "build": "npx tsc -b"
   },
   "dependencies": {
-    "@dataui/crud-request": "^5.3.6",
-    "@dataui/crud-util": "^5.3.6",
+    "@dataui/crud-request": "^6.0.0",
+    "@dataui/crud-util": "^6.0.0",
     "@zmotivat0r/o0": "^1.0.2"
   },
   "peerDependencies": {
-    "@dataui/crud": "^5.3.6",
+    "@dataui/crud": "^6.0.0",
     "class-transformer": "*",
     "typeorm": "^0.3.0 || ^1.0.0"
   },
