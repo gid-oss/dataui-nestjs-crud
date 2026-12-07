@@ -16,10 +16,28 @@ concurrency:
 
 jobs:
   test:
+    name: ${{ matrix.name }}
     # Runs directly on the runner (no `container:`): the tests reach the
     # databases on 127.0.0.1 through the ports published by docker compose.
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The first entry tests the versions of yarn.lock. The others replace
+          # some of them with `packages`, after the install.
+          - name: NestJS 12, TypeORM 1
+          - name: NestJS 11, TypeORM 1
+            packages: >-
+              @nestjs/common@^11 @nestjs/core@^11 @nestjs/platform-express@^11
+              @nestjs/testing@^11 @nestjs/swagger@^11 @nestjs/typeorm@^11
+          - name: NestJS 10, TypeORM 0.3
+            packages: >-
+              @nestjs/common@^10 @nestjs/core@^10 @nestjs/platform-express@^10
+              @nestjs/testing@^10 @nestjs/swagger@^7 @nestjs/typeorm@^10
+              typeorm@^0.3
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +53,10 @@ jobs:
       - name: Install
         run: yarn install --frozen-lockfile
 
+      - name: Install the versions under test
+        if: matrix.packages
+        run: yarn add -W ${{ matrix.packages }}
+
       - name: Build
         run: yarn build
 
@@ -49,4 +71,5 @@ jobs:
         run: docker compose logs --tail=100
 
       - name: Coveralls
+        if: ${{ !matrix.packages }}
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
