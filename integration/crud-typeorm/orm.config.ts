@@ -1,6 +1,14 @@
-import { join } from 'path';
 import { DataSourceOptions } from 'typeorm';
 import { isNil } from '@dataui/crud-util';
+import { Company } from './companies/company.entity';
+import { Device } from './devices/device.entity';
+import { Note } from './notes/note.entity';
+import { Project } from './projects/project.entity';
+import { UserProject } from './projects/user-project.entity';
+import { License } from './users-licenses/license.entity';
+import { UserLicense } from './users-licenses/user-license.entity';
+import { UserProfile } from './users-profiles/user-profile.entity';
+import { User } from './users/user.entity';
 
 const type = (process.env.TYPEORM_CONNECTION as any) || 'postgres';
 
@@ -22,9 +30,19 @@ export const withCache: DataSourceOptions = {
       port: 6399,
     },
   },
-  entities: [join(__dirname, './**/*.entity{.ts,.js}')],
+  // Listed explicitly: a glob makes TypeORM load the files itself, outside of the
+  // test runner, which gives a second copy of every entity class.
+  entities: [
+    Company,
+    Device,
+    Note,
+    Project,
+    UserProject,
+    License,
+    UserLicense,
+    UserProfile,
+    User,
+  ],
   migrationsTableName: 'orm_migrations',
-  migrations: [
-    './seeds.ts'
-  ]
+  migrations: ['./seeds.ts'],
 };

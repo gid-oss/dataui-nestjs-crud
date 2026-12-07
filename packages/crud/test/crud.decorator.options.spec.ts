@@ -1,4 +1,4 @@
-import * as request from 'supertest';
+import request from 'supertest';
 import { Test } from '@nestjs/testing';
 import { Controller, INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
@@ -94,17 +94,12 @@ describe('#crud', () => {
       app.close();
     });
 
-    it('should return options in ParsedRequest', (done) => {
-      return request(server)
-        .get('/test')
-        .expect(200)
-        .end((_, res) => {
-          const opt = res.body.req.options;
-          expect(opt.query).toMatchObject(options.query);
-          expect(opt.routes).toMatchObject(options.routes);
-          expect(opt.params).toMatchObject(options.params);
-          done();
-        });
+    it('should return options in ParsedRequest', async () => {
+      const res = await request(server).get('/test').expect(200);
+      const opt = res.body.req.options;
+      expect(opt.query).toMatchObject(options.query);
+      expect(opt.routes).toMatchObject(options.routes);
+      expect(opt.params).toMatchObject(options.params);
     });
 
     it('should use crudRoutesFactory override', () => {

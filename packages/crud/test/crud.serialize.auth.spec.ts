@@ -8,7 +8,7 @@ import {
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { Expose } from 'class-transformer';
-import * as request from 'supertest';
+import request from 'supertest';
 
 import { Crud, CrudAuth } from '../src/decorators';
 import { TestService } from './__fixture__/services';

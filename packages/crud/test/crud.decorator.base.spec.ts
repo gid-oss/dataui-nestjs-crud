@@ -1,4 +1,4 @@
-import * as request from 'supertest';
+import request from 'supertest';
 import { Test } from '@nestjs/testing';
 import { Controller, INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
@@ -46,42 +46,29 @@ describe('#crud', () => {
 
     describe('#getManyBase', () => {
       it('should return status 200', () => {
-        return request(server)
-          .get('/test')
-          .expect(200);
+        return request(server).get('/test').expect(200);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const query = qb.setFilter({ field: 'foo', operator: 'gt' }).query();
-        return request(server)
-          .get('/test')
-          .query(query)
-          .end((_, res) => {
-            const expected = { statusCode: 400, message: 'Invalid filter value' };
-            expect(res.status).toEqual(400);
-            expect(res.body).toMatchObject(expected);
-            done();
-          });
+        const res = await request(server).get('/test').query(query);
+        const expected = { statusCode: 400, message: 'Invalid filter value' };
+        expect(res.status).toEqual(400);
+        expect(res.body).toMatchObject(expected);
       });
     });
 
     describe('#getOneBase', () => {
       it('should return status 200', () => {
-        return request(server)
-          .get('/test/1')
-          .expect(200);
+        return request(server).get('/test/1').expect(200);
       });
-      it('should return status 400', (done) => {
-        return request(server)
-          .get('/test/invalid')
-          .end((_, res) => {
-            const expected = {
-              statusCode: 400,
-              message: 'Invalid param id. Number expected',
-            };
-            expect(res.status).toEqual(400);
-            expect(res.body).toMatchObject(expected);
-            done();
-          });
+      it('should return status 400', async () => {
+        const res = await request(server).get('/test/invalid');
+        const expected = {
+          statusCode: 400,
+          message: 'Invalid param id. Number expected',
+        };
+        expect(res.status).toEqual(400);
+        expect(res.body).toMatchObject(expected);
       });
     });
 
@@ -93,24 +80,16 @@ describe('#crud', () => {
           email: 'test@test.com',
           age: 15,
         };
-        return request(server)
-          .post('/test')
-          .send(send)
-          .expect(201);
+        return request(server).post('/test').send(send).expect(201);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const send: TestModel = {
           firstName: 'firstName',
           lastName: 'lastName',
           email: 'test@test.com',
         };
-        return request(server)
-          .post('/test')
-          .send(send)
-          .end((_, res) => {
-            expect(res.status).toEqual(400);
-            done();
-          });
+        const res = await request(server).post('/test').send(send);
+        expect(res.status).toEqual(400);
       });
     });
 
@@ -132,22 +111,14 @@ describe('#crud', () => {
             },
           ],
         };
-        return request(server)
-          .post('/test/bulk')
-          .send(send)
-          .expect(201);
+        return request(server).post('/test/bulk').send(send).expect(201);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const send: CreateManyDto<TestModel> = {
           bulk: [],
         };
-        return request(server)
-          .post('/test/bulk')
-          .send(send)
-          .end((_, res) => {
-            expect(res.status).toEqual(400);
-            done();
-          });
+        const res = await request(server).post('/test/bulk').send(send);
+        expect(res.status).toEqual(400);
       });
     });
 
@@ -160,24 +131,16 @@ describe('#crud', () => {
           email: 'test@test.com',
           age: 15,
         };
-        return request(server)
-          .put('/test/1')
-          .send(send)
-          .expect(200);
+        return request(server).put('/test/1').send(send).expect(200);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const send: TestModel = {
           firstName: 'firstName',
           lastName: 'lastName',
           email: 'test@test.com',
         };
-        return request(server)
-          .put('/test/1')
-          .send(send)
-          .end((_, res) => {
-            expect(res.status).toEqual(400);
-            done();
-          });
+        const res = await request(server).put('/test/1').send(send);
+        expect(res.status).toEqual(400);
       });
     });
 
@@ -190,32 +153,22 @@ describe('#crud', () => {
           email: 'test@test.com',
           age: 15,
         };
-        return request(server)
-          .patch('/test/1')
-          .send(send)
-          .expect(200);
+        return request(server).patch('/test/1').send(send).expect(200);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const send: TestModel = {
           firstName: 'firstName',
           lastName: 'lastName',
           email: 'test@test.com',
         };
-        return request(server)
-          .patch('/test/1')
-          .send(send)
-          .end((_, res) => {
-            expect(res.status).toEqual(400);
-            done();
-          });
+        const res = await request(server).patch('/test/1').send(send);
+        expect(res.status).toEqual(400);
       });
     });
 
     describe('#deleteOneBase', () => {
       it('should return status 200', () => {
-        return request(server)
-          .delete('/test/1')
-          .expect(200);
+        return request(server).delete('/test/1').expect(200);
       });
     });
   });

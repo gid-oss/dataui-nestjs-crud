@@ -15,9 +15,7 @@ const getCleanCmd = (pkg) => {
 };
 
 const getTestCmd = (pkg, coverage) =>
-  `npx jest --runInBand -c=jest.config.js packages/${pkg ? pkg + '/' : ''} ${
-    coverage ? '--coverage' : ''
-  } --verbose`;
+  `npx vitest run packages/${pkg ? pkg + '/' : ''} ${coverage ? '--coverage' : ''}`;
 
 const setBuild = () =>
   names.reduce((a, c) => ({ ...a, [c]: getBuildCmd(c) }), {
@@ -32,7 +30,6 @@ const setClean = () =>
 const setTest = () =>
   names.reduce((a, c) => ({ ...a, [c]: getTestCmd(c) }), {
     default: getTestCmd(false, true),
-    coveralls: getTestCmd(false, true) + ' --coverageReporters=text-lcov | coveralls',
   });
 
 module.exports = {
