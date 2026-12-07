@@ -38,6 +38,9 @@ jobs:
       - name: Build
         run: yarn build
 
+      - name: Typecheck
+        run: yarn typecheck
+
       - name: Tests
         run: yarn test:coverage
 
