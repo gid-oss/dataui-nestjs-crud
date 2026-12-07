@@ -109,7 +109,9 @@ export class RequestQueryBuilder {
       this.queryObject[this.paramNames.filter] = undefined;
       this.queryObject[this.paramNames.or] = undefined;
     }
-    this.queryString = stringify(this.queryObject, { encode });
+    // `filter=a&filter=b` is understood by every query string parser, unlike
+    // `filter[0]=a&filter[1]=b`, which the default parser of Express 5 does not fold
+    this.queryString = stringify(this.queryObject, { encode, arrayFormat: 'repeat' });
     return this.queryString;
   }
 
