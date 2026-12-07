@@ -12,7 +12,7 @@ import {
   isUndefined,
   objKeys,
 } from '@dataui/crud-util';
-import * as deepmerge from 'deepmerge';
+import deepmerge from 'deepmerge';
 
 import { CrudActions, CrudValidationGroups } from '../enums';
 import { CrudRequestInterceptor, CrudResponseInterceptor } from '../interceptors';

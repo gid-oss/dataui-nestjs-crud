@@ -1,4 +1,4 @@
-import * as request from 'supertest';
+import request from 'supertest';
 import { Test } from '@nestjs/testing';
 import { Controller, INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
@@ -52,24 +52,16 @@ describe('#crud', () => {
           email: 'test@test.com',
           age: 15,
         };
-        return request(server)
-          .post('/test')
-          .send(send)
-          .expect(201);
+        return request(server).post('/test').send(send).expect(201);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const send: TestModel = {
           firstName: 'firstName',
           lastName: 'lastName',
           email: 'test@test.com',
         };
-        return request(server)
-          .post('/test')
-          .send(send)
-          .end((_, res) => {
-            expect(res.status).toEqual(400);
-            done();
-          });
+        const res = await request(server).post('/test').send(send);
+        expect(res.status).toEqual(400);
       });
     });
 
@@ -82,24 +74,16 @@ describe('#crud', () => {
           email: 'test@test.com',
           age: 15,
         };
-        return request(server)
-          .patch('/test/1')
-          .send(send)
-          .expect(200);
+        return request(server).patch('/test/1').send(send).expect(200);
       });
-      it('should return status 400', (done) => {
+      it('should return status 400', async () => {
         const send: TestModel = {
           firstName: 'firstName',
           lastName: 'lastName',
           email: 'foo',
         };
-        return request(server)
-          .patch('/test/1')
-          .send(send)
-          .end((_, res) => {
-            expect(res.status).toEqual(400);
-            done();
-          });
+        const res = await request(server).patch('/test/1').send(send);
+        expect(res.status).toEqual(400);
       });
     });
   });

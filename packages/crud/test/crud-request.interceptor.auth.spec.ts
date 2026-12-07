@@ -62,7 +62,7 @@ describe('#crud', () => {
     describe('#filter and or', () => {
       it('should call filter with the request property', () => {
         const user = { id: 1 };
-        const filter = jest.fn((u) => ({ userId: u.id }));
+        const filter = vi.fn((u) => ({ userId: u.id }));
         const auth = interceptor.getAuth(
           parser,
           { auth: { property: 'user', filter } },
@@ -75,14 +75,14 @@ describe('#crud', () => {
 
       it('should call filter with the request without a property', () => {
         const req = { user: { id: 1 } };
-        const filter = jest.fn(() => ({ id: 1 }));
+        const filter = vi.fn(() => ({ id: 1 }));
         interceptor.getAuth(parser, { auth: { filter } }, req);
         expect(filter).toHaveBeenCalledWith(req);
       });
 
       it('should call or with the request property', () => {
         const user = { id: 1 };
-        const or = jest.fn((u) => ({ ownerId: u.id }));
+        const or = vi.fn((u) => ({ ownerId: u.id }));
         const auth = interceptor.getAuth(
           parser,
           { auth: { property: 'user', or } },
@@ -94,7 +94,7 @@ describe('#crud', () => {
       });
 
       it('should ignore filter when or returns a condition', () => {
-        const filter = jest.fn(() => ({ id: 1 }));
+        const filter = vi.fn(() => ({ id: 1 }));
         const auth = interceptor.getAuth(
           parser,
           { auth: { or: () => ({ id: 2 }), filter } },
@@ -128,7 +128,7 @@ describe('#crud', () => {
     describe('#persist', () => {
       it('should set the persisted values on the parser', () => {
         const user = { id: 1 };
-        const persist = jest.fn((u) => ({ userId: u.id }));
+        const persist = vi.fn((u) => ({ userId: u.id }));
         interceptor.getAuth(parser, { auth: { property: 'user', persist } }, { user });
         expect(persist).toHaveBeenCalledWith(user);
         expect(parser.authPersist).toEqual({ userId: 1 });
@@ -148,7 +148,7 @@ describe('#crud', () => {
 
       it('should set the options returned by classTransformOptions', () => {
         const user = { id: 1 };
-        const classTransformOptions = jest.fn(() => ({
+        const classTransformOptions = vi.fn(() => ({
           groups: ['a'],
           excludePrefixes: ['_'],
         }));
@@ -166,7 +166,7 @@ describe('#crud', () => {
 
       it('should set the groups returned by groups', () => {
         const req = { user: { id: 1 } };
-        const groups = jest.fn(() => ['b']);
+        const groups = vi.fn(() => ['b']);
         interceptor.getAuth(parser, { auth: { groups } }, req);
         expect(groups).toHaveBeenCalledWith(req);
         expect(parser.classTransformOptions).toEqual({ groups: ['b'] });

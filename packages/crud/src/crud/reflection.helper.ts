@@ -16,13 +16,16 @@ import {
 import { CrudActions } from '../enums';
 
 const {
-  CUSTOM_ROUTE_AGRS_METADATA = CONSTANTS['CUSTOM_ROUTE_ARGS_METADATA'],
   INTERCEPTORS_METADATA,
   METHOD_METADATA,
   PARAMTYPES_METADATA,
   PATH_METADATA,
   ROUTE_ARGS_METADATA,
 } = CONSTANTS;
+// older Nest versions export this constant with a typo, newer ones only the fixed name
+const CUSTOM_ROUTE_AGRS_METADATA: string =
+  (CONSTANTS as Record<string, any>).CUSTOM_ROUTE_AGRS_METADATA ??
+  (CONSTANTS as Record<string, any>).CUSTOM_ROUTE_ARGS_METADATA;
 export class R {
   static set(
     metadataKey: any,
