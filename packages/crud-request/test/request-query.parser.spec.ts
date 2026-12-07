@@ -1,4 +1,3 @@
-import 'jest-extended';
 import { RequestQueryException } from '../src/exceptions/request-query.exception';
 import { ParamsOptions, ParsedRequestParams } from '../src/interfaces';
 import { RequestQueryBuilder } from '../src/request-query.builder';
@@ -410,6 +409,63 @@ describe('#request-query', () => {
           const expected = 10;
           const test = qp.parseQuery(query);
           expect(test.cache).toBe(expected);
+        });
+      });
+
+      // what a parser that does not understand brackets returns, such as the default
+      // one of Express 5
+      describe('#parse indexed params', () => {
+        it('should fold indexed names in the order of their index', () => {
+          const query = {
+            'filter[1]': 'bar||eq||2',
+            'filter[0]': 'foo||eq||1',
+            'sort[0]': 'foo,ASC',
+          };
+          const test = qp.parseQuery(query);
+          expect(test.filter).toEqual([
+            { field: 'foo', operator: 'eq', value: 1 },
+            { field: 'bar', operator: 'eq', value: 2 },
+          ]);
+          expect(test.sort).toEqual([{ field: 'foo', order: 'ASC' }]);
+        });
+        it('should fold names with empty brackets', () => {
+          const query = { 'join[]': ['foo', 'bar||baz'], 'or[]': 'foo||isnull' };
+          const test = qp.parseQuery(query);
+          expect(test.join).toEqual([
+            { field: 'foo' },
+            { field: 'bar', select: ['baz'] },
+          ]);
+          expect(test.or).toEqual([{ field: 'foo', operator: 'isnull', value: '' }]);
+        });
+        it('should keep the values of the plain name first, then indexed, then empty brackets', () => {
+          const query = {
+            'sort[]': 'd,ASC',
+            'sort[1]': 'c,ASC',
+            sort: 'a,ASC',
+            'sort[0]': 'b,ASC',
+          };
+          const test = qp.parseQuery(query);
+          expect(test.sort.map((s) => s.field)).toEqual(['a', 'b', 'c', 'd']);
+        });
+        it('should fold the alternative names of a param', () => {
+          const query = { 'per_page[0]': '5' };
+          const test = qp.parseQuery(query);
+          expect(test.limit).toBe(5);
+        });
+        it('should not fold the names it does not know', () => {
+          const query = {
+            'foo[0]': 'bar',
+            'extra.foo[0]': 'baz',
+            'filter[a]': 'foo||isnull',
+          };
+          const test = qp.parseQuery(query);
+          expect(test.filter).toEqual([]);
+          expect(test.extra).toEqual({ 'foo[0]': 'baz' });
+        });
+        it('should not change the query object it receives', () => {
+          const query = { 'filter[0]': 'foo||isnull' };
+          qp.parseQuery(query);
+          expect(query).toEqual({ 'filter[0]': 'foo||isnull' });
         });
       });
     });
