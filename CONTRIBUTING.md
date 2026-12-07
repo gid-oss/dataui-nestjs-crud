@@ -11,6 +11,28 @@ yarn test:coverage
 
 `yarn test:coverage` runs the whole suite against MySQL, then against Postgres. The coverage thresholds are checked on the Postgres run.
 
+### Supported versions
+
+The `peerDependencies` of the packages declare the versions the library supports. The pull request checks run the suite on three combinations of them:
+
+| NestJS | `@nestjs/swagger` | `@nestjs/typeorm` | TypeORM | Express |
+| ------ | ----------------- | ----------------- | ------- | ------- |
+| 12     | 12                | 12                | 1       | 5       |
+| 11     | 11                | 11                | 1       | 5       |
+| 10     | 7                 | 10                | 0.3     | 4       |
+
+The first one is the content of `yarn.lock`. To run another one locally, install its packages over it, with the list given in `.github/workflows/main.yml`, for example:
+
+```shell
+yarn add -W @nestjs/common@^11 @nestjs/core@^11 @nestjs/platform-express@^11 @nestjs/testing@^11 @nestjs/swagger@^11 @nestjs/typeorm@^11
+yarn build && yarn typecheck && yarn test:coverage
+git checkout package.json yarn.lock && yarn install --frozen-lockfile
+```
+
+The last line puts the versions of `yarn.lock` back. Do not commit the `package.json` and `yarn.lock` changed by `yarn add`.
+
+When a range of `peerDependencies` changes, change the combinations of `.github/workflows/main.yml` and this table with it.
+
 ## Commit messages
 
 The changelog and the next version number are generated from the commit messages on `master`, so they follow [Conventional Commits](https://www.conventionalcommits.org/):
