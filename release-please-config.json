@@ -49,6 +49,21 @@
         },
         {
           "type": "json",
+          "path": "packages/crud-typeorm/package.json",
+          "jsonpath": "$.dependencies['@dataui/crud-request']"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud-typeorm/package.json",
+          "jsonpath": "$.dependencies['@dataui/crud-util']"
+        },
+        {
+          "type": "json",
+          "path": "packages/crud-typeorm/package.json",
+          "jsonpath": "$.peerDependencies['@dataui/crud']"
+        },
+        {
+          "type": "json",
           "path": "packages/crud-util/package.json",
           "jsonpath": "$.version"
         }

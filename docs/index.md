@@ -15,13 +15,31 @@ layout: home
 npm i @dataui/crud-typeorm @nestjs/typeorm typeorm
 ```
 
-For for TypeORM 0.2.x :
+For NestJS 8 or 9, stay on version 5:
+
+```
+npm i @dataui/crud@5 @dataui/crud-typeorm@5 @nestjs/typeorm typeorm@0.3
+```
+
+For TypeORM 0.2.x:
 
 ```
 npm i @dataui/crud-typeorm@~5.1 @nestjs/typeorm@~8.0.2 typeorm@~0.2
 ```
 
 ## Compatibility
+
+Versions >= 6.0.0 support, and are tested on:
+
+| Package           | Versions     |
+| ----------------- | ------------ |
+| NestJS            | 10, 11, 12   |
+| TypeORM           | 0.3, 1       |
+| `@nestjs/swagger` | 7, 8, 11, 12 |
+
+`@nestjs/swagger` is optional.
+
+The packages declare these versions as `peerDependencies`, so npm refuses to install them next to an older NestJS or TypeORM.
 
 Versions < 5.2.0 aim for full compatibility with the original Nestjsx/crud project while adding few new features.
 
