@@ -101,10 +101,11 @@ export class RequestQueryParser implements ParsedRequestParams {
 
   parseQuery(query: any, customOperators: CustomOperators = {}): this {
     if (isObject(query)) {
-      const paramNames = objKeys(query);
+      const normalized = this.foldIndexedParams(query);
+      const paramNames = objKeys(normalized);
 
       if (hasLength(paramNames)) {
-        this._query = query;
+        this._query = normalized;
         this._paramNames = paramNames;
         const searchData = this._query[this.getParamNames('search')[0]];
         this.search = this.parseSearchQueryParam(searchData) as any;
@@ -189,6 +190,60 @@ export class RequestQueryParser implements ParsedRequestParams {
           },
         }
       : /* istanbul ignore next */ {};
+  }
+
+  /**
+   * Fold `filter[0]=a&filter[1]=b` and `filter[]=a&filter[]=b` into `filter: [a, b]`.
+   *
+   * A query string parser that does not understand brackets, such as the default one
+   * of Express 5, leaves them in the name of the param: `{ 'filter[0]': a }`.
+   * Only the query params of the library are folded.
+   *
+   * @param query parsed query string
+   * @private
+   */
+  private foldIndexedParams(query: ObjectLiteral): ObjectLiteral {
+    const { extra, ...paramNamesMap } = this._options.paramNamesMap;
+    const known: string[] = [].concat(
+      ...objKeys(paramNamesMap).map((k) => paramNamesMap[k]),
+    );
+    const indexed = /^(.+)\[(\d*)\]$/;
+    const names = objKeys(query);
+    const isIndexed = (name: string) => {
+      const match = indexed.exec(name);
+      return !!match && known.includes(match[1]);
+    };
+
+    if (!names.some(isIndexed)) {
+      return query;
+    }
+
+    const result: ObjectLiteral = {};
+    const folded: { [name: string]: Array<{ index: number; value: any }> } = {};
+
+    for (const name of names) {
+      if (!isIndexed(name)) {
+        result[name] = query[name];
+        continue;
+      }
+      const [, param, position] = indexed.exec(name);
+      // `[]` has no position: it goes after the indexed values, in the order received
+      const index = position === '' ? Number.MAX_SAFE_INTEGER : parseInt(position, 10);
+      folded[param] = [
+        ...(folded[param] || []),
+        ...[].concat(query[name]).map((value) => ({ index, value })),
+      ];
+    }
+
+    for (const param of objKeys(folded)) {
+      const plain = isNil(result[param]) ? [] : [].concat(result[param]);
+      result[param] = [
+        ...plain,
+        ...folded[param].sort((a, b) => a.index - b.index).map((one) => one.value),
+      ];
+    }
+
+    return result;
   }
 
   private getParamNames(

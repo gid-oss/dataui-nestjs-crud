@@ -1,7 +1,7 @@
 import { Controller, Get, INestApplication, UseInterceptors } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Exclude } from 'class-transformer';
-import * as request from 'supertest';
+import request from 'supertest';
 
 import { Crud } from '../src/decorators';
 import { CrudResponseInterceptor } from '../src/interceptors';

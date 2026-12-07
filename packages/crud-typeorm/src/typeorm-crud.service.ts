@@ -33,9 +33,10 @@ import { plainToClass } from 'class-transformer';
 import {
   Brackets,
   ColumnType,
-  ConnectionOptions,
+  DataSourceOptions,
   DeepPartial,
   EntityMetadata,
+  NotBrackets,
   ObjectLiteral,
   Repository,
   SelectQueryBuilder,
@@ -53,7 +54,7 @@ interface IAllowedRelation {
 }
 
 export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
-  protected dbName: ConnectionOptions['type'];
+  protected dbName: DataSourceOptions['type'];
   protected entityColumns: string[];
   protected entityPrimaryColumns: string[];
   protected entityHasDeleteColumn: boolean = false;
@@ -874,41 +875,12 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     brackets: Brackets,
     negated: boolean = false,
   ) {
-    if (negated) {
-      // No builtin support for not, this is copied from QueryBuilder.getWhereCondition
+    const where = negated ? new NotBrackets(brackets.whereFactory) : brackets;
 
-      const whereQueryBuilder = builder.createQueryBuilder();
-
-      (whereQueryBuilder as any).parentQueryBuilder = builder;
-
-      whereQueryBuilder.expressionMap.mainAlias = builder.expressionMap.mainAlias;
-      whereQueryBuilder.expressionMap.aliasNamePrefixingEnabled =
-        builder.expressionMap.aliasNamePrefixingEnabled;
-      whereQueryBuilder.expressionMap.parameters = builder.expressionMap.parameters;
-      whereQueryBuilder.expressionMap.nativeParameters =
-        builder.expressionMap.nativeParameters;
-
-      whereQueryBuilder.expressionMap.wheres = [];
-
-      brackets.whereFactory(whereQueryBuilder as any);
-
-      const wheres = {
-        operator: 'brackets',
-        condition: whereQueryBuilder.expressionMap.wheres,
-      };
-
-      const type = condition === '$and' ? 'and' : condition === '$or' ? 'or' : 'simple';
-      builder.expressionMap.wheres.push({
-        type,
-        condition: {
-          operator: 'not',
-          condition: wheres as any,
-        },
-      });
-    } else if (condition === '$and') {
-      builder.andWhere(brackets);
+    if (condition === '$and') {
+      builder.andWhere(where);
     } else {
-      builder.orWhere(brackets);
+      builder.orWhere(where);
     }
   }
 

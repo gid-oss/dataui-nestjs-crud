@@ -9,9 +9,14 @@ import { SwaggerModels } from '.';
 const pluralize = require('pluralize');
 
 export const swagger = safeRequire('@nestjs/swagger', () => require('@nestjs/swagger'));
-export const swaggerConst = safeRequire('@nestjs/swagger/dist/constants', () =>
-  require('@nestjs/swagger/dist/constants'),
-);
+// @nestjs/swagger 11 and later export the constants from the entry point and no longer
+// expose `dist/constants`
+export const swaggerConst =
+  swagger && swagger.DECORATORS
+    ? swagger
+    : safeRequire('@nestjs/swagger/dist/constants', () =>
+        require('@nestjs/swagger/dist/constants'),
+      );
 export const swaggerPkgJson = safeRequire('@nestjs/swagger/package.json', () =>
   require('@nestjs/swagger/package.json'),
 );
@@ -594,7 +599,7 @@ export class Swagger {
 
   private static getSwaggerVersion(): number {
     return swaggerPkgJson
-      ? parseInt(swaggerPkgJson.version[0], 10)
+      ? parseInt(swaggerPkgJson.version.split('.')[0], 10)
       : /* istanbul ignore next */ 3;
   }
 }

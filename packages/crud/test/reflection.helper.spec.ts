@@ -3,22 +3,28 @@ import 'reflect-metadata';
 
 const CONSTANTS_PATH = '@nestjs/common/constants';
 
-const loadHelper = (constants?: (actual: any) => any) => {
-  let R: any;
-  jest.isolateModules(() => {
-    if (constants) {
-      jest.doMock(CONSTANTS_PATH, () => constants(jest.requireActual(CONSTANTS_PATH)));
-    }
-    R = require('../src/crud/reflection.helper').R;
-  });
-  jest.dontMock(CONSTANTS_PATH);
-  return R;
+const loadHelper = async (constants?: (actual: any) => any) => {
+  vi.resetModules();
+  if (constants) {
+    const actual = await vi.importActual<any>(CONSTANTS_PATH);
+    vi.doMock(CONSTANTS_PATH, () => constants({ ...actual }));
+  }
+  try {
+    const { R } = await import('../src/crud/reflection.helper');
+    return R as any;
+  } finally {
+    vi.doUnmock(CONSTANTS_PATH);
+  }
 };
 
 describe('#crud', () => {
   describe('#reflection helper', () => {
     describe('#set and get', () => {
-      const R = loadHelper();
+      let R: any;
+
+      beforeAll(async () => {
+        R = await loadHelper();
+      });
 
       it('should set and get metadata on a class', () => {
         class Target {}
@@ -37,9 +43,9 @@ describe('#crud', () => {
     });
 
     describe('#createCustomRouteArg', () => {
-      it('should build the key with the constant of the installed Nest version', () => {
-        const R = loadHelper();
-        const actual = jest.requireActual(CONSTANTS_PATH);
+      it('should build the key with the constant of the installed Nest version', async () => {
+        const R = await loadHelper();
+        const actual = await vi.importActual<any>(CONSTANTS_PATH);
         const marker =
           actual.CUSTOM_ROUTE_AGRS_METADATA || actual.CUSTOM_ROUTE_ARGS_METADATA;
         const arg = R.createCustomRouteArg('param', 1, [], 'data');
@@ -54,8 +60,8 @@ describe('#crud', () => {
         });
       });
 
-      it('should use the misspelled constant of older Nest versions', () => {
-        const R = loadHelper((actual) => ({
+      it('should use the misspelled constant of older Nest versions', async () => {
+        const R = await loadHelper((actual) => ({
           ...actual,
           CUSTOM_ROUTE_AGRS_METADATA: '__old__',
           CUSTOM_ROUTE_ARGS_METADATA: '__new__',
@@ -65,18 +71,22 @@ describe('#crud', () => {
         ]);
       });
 
-      it('should fall back to the renamed constant of newer Nest versions', () => {
-        const R = loadHelper((actual) => {
-          const { CUSTOM_ROUTE_AGRS_METADATA, ...rest } = actual;
-          return { ...rest, CUSTOM_ROUTE_ARGS_METADATA: '__new__' };
+      it('should fall back to the renamed constant of newer Nest versions', async () => {
+        const R = await loadHelper((actual) => {
+          // a Vitest mock throws on a missing export, so the old name is set to undefined
+          return {
+            ...actual,
+            CUSTOM_ROUTE_AGRS_METADATA: undefined,
+            CUSTOM_ROUTE_ARGS_METADATA: '__new__',
+          };
         });
         expect(Object.keys(R.createCustomRouteArg('param', 0))).toEqual([
           'param__new__:0',
         ]);
       });
 
-      it('should read the value from the request', () => {
-        const R = loadHelper();
+      it('should read the value from the request', async () => {
+        const R = await loadHelper();
         const arg = R.createCustomRouteArg('param', 0);
         const { factory } = arg[Object.keys(arg)[0]];
         const req = { param: 'value' };

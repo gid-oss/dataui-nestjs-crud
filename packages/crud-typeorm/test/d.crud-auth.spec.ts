@@ -10,7 +10,7 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Crud, CrudAuth } from '@dataui/crud';
-import * as request from 'supertest';
+import request from 'supertest';
 import { withCache } from '../../../integration/crud-typeorm/orm.config';
 import { User } from '../../../integration/crud-typeorm/users';
 import { UserProfile } from '../../../integration/crud-typeorm/users-profiles';
@@ -23,7 +23,7 @@ describe('#crud-typeorm', () => {
   describe('#CrudAuth', () => {
     const USER_REQUEST_KEY = 'user';
     let app: INestApplication;
-    let server: request.SuperTest<request.Test>;
+    let server: request.Agent;
 
     @Injectable()
     class AuthGuard implements CanActivate {

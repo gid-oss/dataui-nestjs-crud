@@ -1,4 +1,3 @@
-import 'jest-extended';
 import { RequestQueryBuilder } from '../src/request-query.builder';
 import { RequestQueryException } from '../src/exceptions/request-query.exception';
 
@@ -370,7 +369,7 @@ describe('#request-query', () => {
             { field: 'foo', operator: 'lt', value: 10 },
           ])
           .query(false);
-        const expected = 'fields=foo,bar&filter[0]=is||notnull&filter[1]=foo||lt||10';
+        const expected = 'fields=foo,bar&filter=is||notnull&filter=foo||lt||10';
         expect(test).toBe(expected);
       });
       it('should return a valid query string', () => {
@@ -394,7 +393,7 @@ describe('#request-query', () => {
           .setIncludeDeleted(1)
           .query(false);
         const expected =
-          'fields=foo,bar&filter[0]=is||notnull&or[0]=ok||ne||false&join[0]=voo||h,data||on[0]=foo||eq||baz,on[1]=bar||isnull&limit=1&offset=2&page=3&sort[0]=foo,DESC&cache=0&include_deleted=1';
+          'fields=foo,bar&filter=is||notnull&or=ok||ne||false&join=voo||h,data||on[0]=foo||eq||baz,on[1]=bar||isnull&limit=1&offset=2&page=3&sort=foo,DESC&cache=0&include_deleted=1';
         expect(test).toBe(expected);
       });
     });
@@ -446,7 +445,7 @@ describe('#request-query', () => {
           resetCache: true,
         }).query(false);
         const expected =
-          'fields=foo,bar&filter[0]=is||notnull&or[0]=ok||ne||false&join[0]=voo||h,data||on[0]=foo||eq||baz,on[1]=bar||isnull&limit=1&offset=2&page=3&sort[0]=foo,DESC&cache=0';
+          'fields=foo,bar&filter=is||notnull&or=ok||ne||false&join=voo||h,data||on[0]=foo||eq||baz,on[1]=bar||isnull&limit=1&offset=2&page=3&sort=foo,DESC&cache=0';
         expect(test).toBe(expected);
       });
       it('should return a valid query string, 2', () => {

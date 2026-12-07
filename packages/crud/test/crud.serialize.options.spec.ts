@@ -1,4 +1,4 @@
-import * as request from 'supertest';
+import request from 'supertest';
 import { Test } from '@nestjs/testing';
 import { Controller, INestApplication, Inject } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
@@ -70,6 +70,10 @@ describe('#crud', () => {
       serialize: {
         get: GetModelResponseDto,
         getMany: GetManyModelResponseDto,
+      },
+      // the recover route only exists with soft delete
+      query: {
+        softDelete: true,
       },
     })
     @Controller('test3')
@@ -174,133 +178,78 @@ describe('#crud', () => {
     });
 
     describe('#getManyBase', () => {
-      it('should return an array', (done) => {
-        return request(server)
-          .get('/test')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.length).toBe(5);
-            expect(res.body[0].email).toBeUndefined();
-            expect(res.body[1].email).toBeUndefined();
-            done();
-          });
+      it('should return an array', async () => {
+        const res = await request(server).get('/test').expect(200);
+        expect(res.body.length).toBe(5);
+        expect(res.body[0].email).toBeUndefined();
+        expect(res.body[1].email).toBeUndefined();
       });
-      it('should return an object', (done) => {
-        return request(server)
-          .get('/test2')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.data.length).toBe(5);
-            expect(res.body.data[0].email).toBeUndefined();
-            expect(res.body.data[1].email).toBeUndefined();
-            done();
-          });
+      it('should return an object', async () => {
+        const res = await request(server).get('/test2').expect(200);
+        expect(res.body.data.length).toBe(5);
+        expect(res.body.data[0].email).toBeUndefined();
+        expect(res.body.data[1].email).toBeUndefined();
       });
-      it('should return custom response', (done) => {
-        return request(server)
-          .get('/test3')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.items.length).toBe(5);
-            expect(res.body.items[0].email).toBeUndefined();
-            expect(res.body.items[1].email).toBeUndefined();
-            done();
-          });
+      it('should return custom response', async () => {
+        const res = await request(server).get('/test3').expect(200);
+        expect(res.body.items.length).toBe(5);
+        expect(res.body.items[0].email).toBeUndefined();
+        expect(res.body.items[1].email).toBeUndefined();
       });
     });
 
     describe('#getOneBase', () => {
-      it('should return model', (done) => {
-        return request(server)
-          .get('/test4/1')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.email).toBeDefined();
-            expect(res.body.isActive).toBeUndefined();
-            done();
-          });
+      it('should return model', async () => {
+        const res = await request(server).get('/test4/1').expect(200);
+        expect(res.body.email).toBeDefined();
+        expect(res.body.isActive).toBeUndefined();
       });
-      it('should return serialized model', (done) => {
-        return request(server)
-          .get('/test/1')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.isActive).toBeDefined();
-            expect(res.body.email).toBeUndefined();
-            done();
-          });
+      it('should return serialized model', async () => {
+        const res = await request(server).get('/test/1').expect(200);
+        expect(res.body.isActive).toBeDefined();
+        expect(res.body.email).toBeUndefined();
       });
-      it('should return model without serializing', (done) => {
-        return request(server)
-          .get('/test5/1')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.id).toBeDefined();
-            expect(res.body.name).toBeDefined();
-            expect(res.body.email).toBeDefined();
-            expect(res.body.isActive).toBeDefined();
-            done();
-          });
+      it('should return model without serializing', async () => {
+        const res = await request(server).get('/test5/1').expect(200);
+        expect(res.body.id).toBeDefined();
+        expect(res.body.name).toBeDefined();
+        expect(res.body.email).toBeDefined();
+        expect(res.body.isActive).toBeDefined();
       });
     });
 
     describe('#deleteManyBase', () => {
-      it('should return serialized model', (done) => {
-        return request(server)
-          .delete('/test/1')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.id).toBeDefined();
-            expect(res.body.name).toBeUndefined();
-            expect(res.body.email).toBeUndefined();
-            expect(res.body.isActive).toBeUndefined();
-            done();
-          });
+      it('should return serialized model', async () => {
+        const res = await request(server).delete('/test/1').expect(200);
+        expect(res.body.id).toBeDefined();
+        expect(res.body.name).toBeUndefined();
+        expect(res.body.email).toBeUndefined();
+        expect(res.body.isActive).toBeUndefined();
       });
-      it('should return model', (done) => {
-        return request(server)
-          .delete('/test2/1')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.id).toBeDefined();
-            expect(res.body.name).toBeDefined();
-            expect(res.body.email).toBeDefined();
-            expect(res.body.isActive).toBeUndefined();
-            done();
-          });
+      it('should return model', async () => {
+        const res = await request(server).delete('/test2/1').expect(200);
+        expect(res.body.id).toBeDefined();
+        expect(res.body.name).toBeDefined();
+        expect(res.body.email).toBeDefined();
+        expect(res.body.isActive).toBeUndefined();
       });
-      it('should return en empty response', (done) => {
-        return request(server)
-          .delete('/test3/1')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body).toMatchObject({});
-            done();
-          });
+      it('should return en empty response', async () => {
+        const res = await request(server).delete('/test3/1').expect(200);
+        expect(res.body).toMatchObject({});
       });
     });
 
     describe('#recoverOneBase', () => {
-      it('should return model', (done) => {
-        return request(server)
-          .patch('/test6/1/recover')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body.id).toBeDefined();
-            expect(res.body.name).toBeDefined();
-            expect(res.body.email).toBeDefined();
-            expect(res.body.isActive).toBeDefined();
-            done();
-          });
+      it('should return model', async () => {
+        const res = await request(server).patch('/test6/1/recover').expect(200);
+        expect(res.body.id).toBeDefined();
+        expect(res.body.name).toBeDefined();
+        expect(res.body.email).toBeDefined();
+        expect(res.body.isActive).toBeDefined();
       });
-      it('should return en empty response', (done) => {
-        return request(server)
-          .patch('/test3/1/recover')
-          .expect(200)
-          .end((_, res) => {
-            expect(res.body).toMatchObject({});
-            done();
-          });
+      it('should return en empty response', async () => {
+        const res = await request(server).patch('/test3/1/recover').expect(200);
+        expect(res.body).toMatchObject({});
       });
     });
   });
