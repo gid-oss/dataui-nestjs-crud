@@ -10,7 +10,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Crud } from '@dataui/crud';
 import { RequestQueryBuilder, RequestQueryParser } from '@dataui/crud-request';
-import * as request from 'supertest';
+import request from 'supertest';
 import { Company } from '../../../integration/crud-typeorm/companies';
 import { withCache } from '../../../integration/crud-typeorm/orm.config';
 import { Project } from '../../../integration/crud-typeorm/projects';
@@ -245,7 +245,7 @@ describe('#crud-typeorm', () => {
 
       describe('#custom operators', () => {
         it('should use the query of the custom operator', () => {
-          const query = jest.fn((f: string, p: string) => `${f} <> :${p}`);
+          const query = vi.fn((f: string, p: string) => `${f} <> :${p}`);
           const res = map('$custom', 'v', { $custom: { query } });
           expect(query).toHaveBeenCalledWith(field('name'), 'p');
           expect(res).toEqual({ str: `${field('name')} <> :p`, params: { p: 'v' } });
@@ -272,7 +272,7 @@ describe('#crud-typeorm', () => {
         });
 
         it('should throw when the value of an array operator is not a full array', () => {
-          const query = jest.fn(() => 'TRUE');
+          const query = vi.fn(() => 'TRUE');
           const customOperators = { $custom: { isArray: true, query } };
           expect(() => map('$custom', 'a', customOperators)).toThrowError(
             BadRequestException,
