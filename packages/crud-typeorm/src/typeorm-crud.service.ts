@@ -59,6 +59,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   protected entityPrimaryColumns: string[];
   protected entityHasDeleteColumn: boolean = false;
   protected entityColumnsHash: ObjectLiteral = {};
+  protected jsonbColumnsHash: Set<string> = new Set();
   protected entityRelationsHash: Map<string, IAllowedRelation> = new Map();
   protected sqlInjectionRegEx: RegExp[] = [
     /(%27)|(\')|(--)|(%23)|(#)/gi,
@@ -420,6 +421,9 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         return prop.propertyPath;
       }
       this.entityColumnsHash[prop.propertyName] = prop.databasePath;
+      if (['jsonb', 'json'].includes(String(prop.type))) {
+        this.jsonbColumnsHash.add(prop.propertyName);
+      }
       return prop.propertyName;
     });
     this.entityPrimaryColumns = this.repo.metadata.columns
@@ -1015,6 +1019,11 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     const i = ['mysql', 'mariadb'].includes(this.dbName) ? '`' : '"';
     const cols = field.split('.');
 
+    // jsonb column with a dotted path, e.g. `metadata.address.city`
+    if (cols.length > 1 && this.isJsonbColumn(cols[0])) {
+      return this.buildJsonbExpression(cols[0], cols.slice(1));
+    }
+
     switch (cols.length) {
       case 1:
         if (sort) {
@@ -1037,13 +1046,44 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(field);
   }
 
+  protected isJsonbColumn(name: string): boolean {
+    return this.jsonbColumnsHash.has(name);
+  }
+
+  /** True when the resolved field is a jsonb path expression (->> or #>>). */
+  protected isJsonbExpression(field: string): boolean {
+    return field.includes('->>') || field.includes('#>>');
+  }
+
+  /**
+   * SQL expression for a path inside a jsonb column, e.g.
+   * `metadata.country` -> `"alias"."metadata"->>'country'`
+   * `metadata.address.city` -> `"alias"."metadata"#>>'{address,city}'`
+   */
+  protected buildJsonbExpression(column: string, path: string[]): string {
+    /* istanbul ignore next */
+    const q = ['mysql', 'mariadb'].includes(this.dbName) ? '`' : '"';
+    const dbColName =
+      this.entityColumnsHash[column] !== column ? this.entityColumnsHash[column] : column;
+    const col = `${q}${this.alias}${q}.${q}${dbColName}${q}`;
+
+    if (path.length === 1) {
+      return `${col}->>'${path[0]}'`;
+    }
+
+    return `${col}#>>'{${path.join(',')}}'`;
+  }
+
   protected mapSort(sort: QuerySort[]) {
     const params: ObjectLiteral = {};
 
     for (let i = 0; i < sort.length; i++) {
-      const field = this.getFieldWithAlias(sort[i].field, true);
-      const checkedFiled = this.checkSqlInjection(field);
-      params[checkedFiled] = sort[i].order;
+      // check the raw field name (isValidFieldName already ran inside
+      // getFieldWithAlias); checking the built expression would false-positive
+      // on the quotes of a jsonb path like "alias"."col"->>'key'
+      const checkedFiled = this.checkSqlInjection(sort[i].field);
+      const field = this.getFieldWithAlias(checkedFiled, true);
+      params[field] = sort[i].order;
     }
 
     return params;
@@ -1054,7 +1094,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     param: any,
     customOperators: CustomOperators = {},
   ): { str: string; params: ObjectLiteral } {
-    const field = this.getFieldWithAlias(cond.field);
+    let field = this.getFieldWithAlias(cond.field);
     const likeOperator =
       this.dbName === 'postgres' ? 'ILIKE' : /* istanbul ignore next */ 'LIKE';
     let str: string;
@@ -1063,6 +1103,15 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
 
     if (cond.operator[0] !== '$') {
       cond.operator = ('$' + cond.operator) as ComparisonOperator;
+    }
+
+    // numeric comparisons on a jsonb path need an explicit cast, Postgres
+    // would otherwise compare the extracted text lexicographically
+    if (
+      this.isJsonbExpression(field) &&
+      ['$gt', '$lt', '$gte', '$lte', '$between'].includes(cond.operator)
+    ) {
+      field = `(${field})::numeric`;
     }
 
     switch (cond.operator) {
@@ -1186,6 +1235,21 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       case '$intersectsArr':
         this.checkFilterIsArray(cond);
         str = `${field} && ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
+        break;
+
+      case '$jsonbCont':
+        // field is the whole jsonb column, value is an object (or its JSON
+        // string, as produced by the query-string parser) to match with @>
+        str = `${field} @> :${param}::jsonb`;
+        params = {
+          [param]:
+            typeof cond.value === 'string' ? cond.value : JSON.stringify(cond.value),
+        };
+        break;
+
+      case '$jsonbHasKey':
+        // field is the whole jsonb column, value is the key name
+        str = `${field} ? :${param}`;
         break;
 
       /* istanbul ignore next */

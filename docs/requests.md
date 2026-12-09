@@ -126,6 +126,40 @@ So the amount of combinations is really huge.
 - **`$exclL`** (`NOT LIKE|ILIKE %val%`, not contains)
 - **`$inL`** (`LOWER(field) IN`, in range, **_accepts multiple values_**)
 - **`$notinL`** (`LOWER(field) NOT IN`, not in range, **_accepts multiple values_**)
+- **`$jsonbCont`** (`field @> value::jsonb`, JSONB containment, **_accepts a JSON object_** — only on `jsonb`/`json` columns)
+- **`$jsonbHasKey`** (`field ? 'key'`, JSONB key existence, **_value is the key name_** — only on `jsonb`/`json` columns)
+
+### JSONB fields (PostgreSQL)
+
+When a column is declared as `jsonb` (or `json`), you can filter and sort on its
+sub-keys using the dotted notation `column.sub.key`:
+
+> ?filter=**metadata.country**||**\$eq**||**FR**
+
+> ?s={"**metadata.address.city**": {"**\$eq**": "Paris"}}
+
+The dotted path is resolved to a PostgreSQL JSONB expression:
+
+- `metadata.country` → `"alias"."metadata"->>'country'`
+- `metadata.address.city` → `"alias"."metadata"#>>'{address,city}'`
+
+All standard operators work on jsonb sub-fields (`$eq`, `$ne`, `$gt`, `$in`,
+`$isnull`, ...). Numeric comparisons (`$gt`, `$lt`, `$gte`, `$lte`, `$between`)
+are automatically cast to `::numeric` so `10 > 9` works as expected.
+
+Two operators apply to the whole jsonb column:
+
+> ?filter=**metadata**||**\$jsonbCont**||**{"country":"FR"}** (containment)
+
+> ?filter=**metadata**||**\$jsonbHasKey**||**tags** (key existence)
+
+Sorting on a jsonb sub-field also works:
+
+> ?sort=**metadata.country**,**ASC**
+
+**_Notice:_** the dotted notation is only interpreted as a jsonb path when the
+first segment is an actual `jsonb`/`json` column of the entity. `relation.field`
+still refers to a joined relation.
 
 ### filter
 

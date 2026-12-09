@@ -206,12 +206,15 @@ export class RequestQueryBuilder {
     validateCondition(filter, cond, customOperators);
     const d = this.options.delim;
 
-    return (
-      filter.field +
-      d +
-      filter.operator +
-      (hasValue(filter.value) ? d + filter.value : '')
-    );
+    const valuePart =
+      !isNil(filter.value) && filter.value !== ''
+        ? d +
+          (isObject(filter.value) && !Array.isArray(filter.value)
+            ? JSON.stringify(filter.value)
+            : filter.value)
+        : '';
+
+    return filter.field + d + filter.operator + valuePart;
   }
 
   private addJoin(join: QueryJoin | QueryJoinArr): string {

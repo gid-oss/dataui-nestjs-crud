@@ -43,6 +43,10 @@ export class Company extends BaseEntity {
   @Column({ type: 'text', nullable: true, default: null })
   description: string;
 
+  @IsOptional({ always: true })
+  @Column({ type: 'jsonb', nullable: true, default: null })
+  metadata?: Record<string, any>;
+
   @DeleteDateColumn({ nullable: true })
   deletedAt?: Date;
 

@@ -33,11 +33,11 @@ export class Seeds1544303473346 implements MigrationInterface {
 
     // companies
     await this.save(companiesRepo, [
-      { name: 'Name1', domain: 'Domain1' },
-      { name: 'Name2', domain: 'Domain2' },
-      { name: 'Name3', domain: 'Domain3' },
-      { name: 'Name4', domain: 'Domain4' },
-      { name: 'Name5', domain: 'Domain5' },
+      { name: 'Name1', domain: 'Domain1', metadata: { country: 'FR', tags: ['a', 'b'], address: { city: 'Paris', zip: '75001' }, stats: { score: 10 } } },
+      { name: 'Name2', domain: 'Domain2', metadata: { country: 'FR', tags: ['b', 'c'], address: { city: 'Lyon', zip: '69001' }, stats: { score: 50 } } },
+      { name: 'Name3', domain: 'Domain3', metadata: { country: 'DE', tags: ['c'], address: { city: 'Berlin', zip: '10115' }, stats: { score: 200 } } },
+      { name: 'Name4', domain: 'Domain4', metadata: { country: 'US', tags: ['a'], address: { city: 'New York', zip: '10001' }, stats: { score: 5 } } },
+      { name: 'Name5', domain: 'Domain5', metadata: { country: 'FR', tags: ['a', 'c'], address: { city: 'Paris', zip: '75002' }, stats: { score: 150 } } },
       { name: 'Name6', domain: 'Domain6' },
       { name: 'Name7', domain: 'Domain7' },
       { name: 'Name8', domain: 'Domain8' },
