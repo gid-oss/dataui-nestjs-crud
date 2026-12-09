@@ -1238,9 +1238,9 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         break;
 
       case '$jsonbCont':
-        // field is the whole jsonb column, value is an object (or its JSON
+        // field is the whole json/jsonb column, value is an object (or its JSON
         // string, as produced by the query-string parser) to match with @>
-        str = `${field} @> :${param}::jsonb`;
+        str = `${field}::jsonb @> :${param}::jsonb`;
         params = {
           [param]:
             typeof cond.value === 'string' ? cond.value : JSON.stringify(cond.value),
@@ -1248,8 +1248,8 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         break;
 
       case '$jsonbHasKey':
-        // field is the whole jsonb column, value is the key name
-        str = `${field} ? :${param}`;
+        // field is the whole json/jsonb column, value is the key name
+        str = `${field}::jsonb ? :${param}`;
         break;
 
       /* istanbul ignore next */

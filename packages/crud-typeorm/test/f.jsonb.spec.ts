@@ -3,8 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RequestQueryBuilder } from '@dataui/crud-request';
-import 'jest-extended';
-import * as request from 'supertest';
+import request from 'supertest';
 
 import { Company } from '../../../integration/crud-typeorm/companies';
 import { withCache } from '../../../integration/crud-typeorm/orm.config';
@@ -13,8 +12,12 @@ import { Crud } from '../../crud/src/decorators';
 import { CompaniesService } from './__fixture__/companies.service';
 
 // tslint:disable:max-classes-per-file
+// jsonb operators (@>, ?) are postgres-only; skip the whole suite on mysql
+const describeJsonb =
+  process.env.TYPEORM_CONNECTION === 'mysql' ? describe.skip : describe;
+
 describe('#crud-typeorm', () => {
-  describe('#jsonb', () => {
+  describeJsonb('#jsonb', () => {
     let app: INestApplication;
     let server: any;
     let qb: RequestQueryBuilder;
@@ -58,114 +61,78 @@ describe('#crud-typeorm', () => {
     });
 
     describe('#filter on jsonb sub-field (dotted notation)', () => {
-      it('should filter with $eq on a jsonb key', (done) => {
+      it('should filter with $eq on a jsonb key', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata.country', operator: '$eq', value: 'FR' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(3);
-            for (const c of res.body) {
-              expect(c.metadata.country).toBe('FR');
-            }
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(3);
+        for (const c of res.body) {
+          expect(c.metadata.country).toBe('FR');
+        }
       });
 
-      it('should filter with $ne on a jsonb key', (done) => {
+      it('should filter with $ne on a jsonb key', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata.country', operator: '$ne', value: 'FR' })
           .setFilter({ field: 'metadata.country', operator: '$notnull' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(2);
-            for (const c of res.body) {
-              expect(c.metadata.country).not.toBe('FR');
-            }
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(2);
+        for (const c of res.body) {
+          expect(c.metadata.country).not.toBe('FR');
+        }
       });
 
-      it('should filter with $gt on a nested jsonb numeric path', (done) => {
+      it('should filter with $gt on a nested jsonb numeric path', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata.stats.score', operator: '$gt', value: 100 })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(2);
-            for (const c of res.body) {
-              expect(Number(c.metadata.stats.score)).toBeGreaterThan(100);
-            }
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(2);
+        for (const c of res.body) {
+          expect(Number(c.metadata.stats.score)).toBeGreaterThan(100);
+        }
       });
 
-      it('should filter on a deeply nested jsonb path', (done) => {
+      it('should filter on a deeply nested jsonb path', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata.address.city', operator: '$eq', value: 'Paris' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(2);
-            for (const c of res.body) {
-              expect(c.metadata.address.city).toBe('Paris');
-            }
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(2);
+        for (const c of res.body) {
+          expect(c.metadata.address.city).toBe('Paris');
+        }
       });
 
-      it('should filter with $isnull on a missing jsonb key', (done) => {
+      it('should filter with $isnull on a missing jsonb key', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata.country', operator: '$isnull' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            // companies 6-10 have no metadata at all
-            expect(res.body.length).toBeGreaterThanOrEqual(4);
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        // companies 6-10 have no metadata at all
+        expect(res.body.length).toBeGreaterThanOrEqual(4);
       });
     });
 
     describe('#search (s param) on jsonb', () => {
-      it('should search with $eq on a jsonb key', (done) => {
+      it('should search with $eq on a jsonb key', async () => {
         const query = qb
           .setLimit(50)
           .search({ 'metadata.country': { $eq: 'DE' } })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(1);
-            expect(res.body[0].metadata.country).toBe('DE');
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(1);
+        expect(res.body[0].metadata.country).toBe('DE');
       });
 
-      it('should search with $or on jsonb keys', (done) => {
+      it('should search with $or on jsonb keys', async () => {
         const query = qb
           .setLimit(50)
           .search({
@@ -175,19 +142,13 @@ describe('#crud-typeorm', () => {
             ],
           })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(2);
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(2);
       });
     });
 
     describe('#jsonb operators', () => {
-      it('should filter with $jsonbCont (object containment)', (done) => {
+      it('should filter with $jsonbCont (object containment)', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({
@@ -196,73 +157,49 @@ describe('#crud-typeorm', () => {
             value: { country: 'FR', address: { city: 'Paris' } },
           })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(2);
-            for (const c of res.body) {
-              expect(c.metadata.country).toBe('FR');
-              expect(c.metadata.address.city).toBe('Paris');
-            }
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(2);
+        for (const c of res.body) {
+          expect(c.metadata.country).toBe('FR');
+          expect(c.metadata.address.city).toBe('Paris');
+        }
       });
 
-      it('should filter with $jsonbHasKey', (done) => {
+      it('should filter with $jsonbHasKey', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata', operator: '$jsonbHasKey', value: 'tags' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            expect(res.body.length).toBe(5);
-            for (const c of res.body) {
-              expect(c.metadata).toHaveProperty('tags');
-            }
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        expect(res.body.length).toBe(5);
+        for (const c of res.body) {
+          expect(c.metadata).toHaveProperty('tags');
+        }
       });
     });
 
     describe('#sort on jsonb sub-field', () => {
-      it('should sort by a jsonb key ASC', (done) => {
+      it('should sort by a jsonb key ASC', async () => {
         const query = qb
           .setLimit(50)
           .setFilter({ field: 'metadata.country', operator: '$notnull' })
           .sortBy({ field: 'metadata.country', order: 'ASC' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(200);
-            const countries = res.body.map((c: any) => c.metadata.country);
-            const sorted = [...countries].sort();
-            expect(countries).toEqual(sorted);
-            done();
-          });
+        const res = await request(server).get('/companies').query(query).expect(200);
+        const countries = res.body.map((c: any) => c.metadata.country);
+        const sorted = [...countries].sort();
+        expect(countries).toEqual(sorted);
       });
     });
 
     describe('#security', () => {
-      it('should reject a forged jsonb path', (done) => {
+      it('should reject a forged jsonb path', async () => {
         const forged = 'metadata.1=1) OR (Company.id';
         const query = qb
           .setLimit(50)
           .setFilter({ field: forged, operator: '$eq', value: 'x' })
           .query();
-        return request(server)
-          .get('/companies')
-          .query(query)
-          .end((_, res) => {
-            expect(res.status).toBe(400);
-            done();
-          });
+        await request(server).get('/companies').query(query).expect(400);
       });
     });
   });
