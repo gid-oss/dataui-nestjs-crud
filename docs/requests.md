@@ -129,36 +129,36 @@ So the amount of combinations is really huge.
 - **`$jsonbCont`** (`field @> value::jsonb`, JSONB containment, **_accepts a JSON object_** — only on `jsonb`/`json` columns)
 - **`$jsonbHasKey`** (`field ? 'key'`, JSONB key existence, **_value is the key name_** — only on `jsonb`/`json` columns)
 
-### JSONB fields (PostgreSQL)
+### JSON fields (PostgreSQL & MySQL)
 
-When a column is declared as `jsonb` (or `json`), you can filter and sort on its
-sub-keys using the dotted notation `column.sub.key`:
+When a column is declared as `json` (or `jsonb` on PostgreSQL), you can filter
+and sort on its sub-keys using the dotted notation `column.sub.key`:
 
 > ?filter=**metadata.country**||**\$eq**||**FR**
 
 > ?s={"**metadata.address.city**": {"**\$eq**": "Paris"}}
 
-The dotted path is resolved to a PostgreSQL JSONB expression:
+The dotted path is resolved to a JSON expression:
 
 - `metadata.country` → `"alias"."metadata"->>'country'`
-- `metadata.address.city` → `"alias"."metadata"#>>'{address,city}'`
+- `metadata.address.city` → `"alias"."metadata"#>>'{address,city}'` (PostgreSQL; nested paths)
 
-All standard operators work on jsonb sub-fields (`$eq`, `$ne`, `$gt`, `$in`,
+All standard operators work on json sub-fields (`$eq`, `$ne`, `$gt`, `$in`,
 `$isnull`, ...). Numeric comparisons (`$gt`, `$lt`, `$gte`, `$lte`, `$between`)
-are automatically cast to `::numeric` so `10 > 9` works as expected.
+are automatically cast to `::numeric` on PostgreSQL so `10 > 9` works as expected.
 
-Two operators apply to the whole jsonb column:
+Two operators apply to the whole json column (PostgreSQL only):
 
-> ?filter=**metadata**||**\$jsonbCont**||**{"country":"FR"}** (containment)
+> ?filter=**metadata**||**\$jsonbCont**||**{"country":"FR"}** (containment, `@>`)
 
-> ?filter=**metadata**||**\$jsonbHasKey**||**tags** (key existence)
+> ?filter=**metadata**||**\$jsonbHasKey**||**tags** (key existence, `?`)
 
-Sorting on a jsonb sub-field also works:
+Sorting on a json sub-field also works:
 
 > ?sort=**metadata.country**,**ASC**
 
-**_Notice:_** the dotted notation is only interpreted as a jsonb path when the
-first segment is an actual `jsonb`/`json` column of the entity. `relation.field`
+**_Notice:_** the dotted notation is only interpreted as a json path when the
+first segment is an actual `json`/`jsonb` column of the entity. `relation.field`
 still refers to a joined relation.
 
 ### filter
