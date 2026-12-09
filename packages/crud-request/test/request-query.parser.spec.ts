@@ -58,6 +58,27 @@ describe('#request-query', () => {
           const test = qp.parseQuery(query);
           expect(test.filter).toMatchObject(expected);
         });
+        it('should keep the JSON of an object value', () => {
+          const query = { filter: 'foo||$jsonbCont||{"bar":"baz","nested":{"n":1}}' };
+          const test = qp.parseQuery(query);
+          expect(test.filter[0]).toMatchObject({
+            field: 'foo',
+            operator: '$jsonbCont',
+            value: '{"bar":"baz","nested":{"n":1}}',
+          });
+        });
+        it('should parse $jsonbHasKey', () => {
+          const test = qp.parseQuery({ filter: 'foo||$jsonbHasKey||bar' });
+          expect(test.filter[0]).toMatchObject({
+            field: 'foo',
+            operator: '$jsonbHasKey',
+            value: 'bar',
+          });
+        });
+        it('should throw an error on a json operator without `$`', () => {
+          const query = { filter: 'foo||jsonbCont||{"bar":"baz"}' };
+          expect(qp.parseQuery.bind(qp, query)).toThrowError(RequestQueryException);
+        });
         it('should throw an error, 1', () => {
           const query = { filter: 'foo||invalid||bar' };
           expect(qp.parseQuery.bind(qp, query)).toThrowError(RequestQueryException);

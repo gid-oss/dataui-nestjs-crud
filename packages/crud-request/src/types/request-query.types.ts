@@ -112,8 +112,8 @@ export interface SFieldOperator {
   $notinL?: SFieldValues;
   $contArr?: Array<SPrimitivesVal>;
   $intersectsArr?: Array<SPrimitivesVal>;
-  $jsonbCont?: SFieldValues;
-  $jsonbHasKey?: SFieldValues;
+  $jsonbCont?: SFieldValues | { [key: string]: any };
+  $jsonbHasKey?: string;
   $or?: SFieldOperator;
   $and?: never;
   $not?: never;

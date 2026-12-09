@@ -1,6 +1,7 @@
 import {
   hasValue,
   isArrayFull,
+  isDate,
   isNil,
   isObject,
   isString,
@@ -206,15 +207,17 @@ export class RequestQueryBuilder {
     validateCondition(filter, cond, customOperators);
     const d = this.options.delim;
 
-    const valuePart =
-      !isNil(filter.value) && filter.value !== ''
-        ? d +
-          (isObject(filter.value) && !Array.isArray(filter.value)
-            ? JSON.stringify(filter.value)
-            : filter.value)
-        : '';
+    // a plain object (the value of `$jsonbCont`) is sent as JSON
+    const isJsonValue =
+      isObject(filter.value) && !Array.isArray(filter.value) && !isDate(filter.value);
+    const value = isJsonValue ? JSON.stringify(filter.value) : filter.value;
 
-    return filter.field + d + filter.operator + valuePart;
+    return (
+      filter.field +
+      d +
+      filter.operator +
+      (isJsonValue || hasValue(filter.value) ? d + value : '')
+    );
   }
 
   private addJoin(join: QueryJoin | QueryJoinArr): string {

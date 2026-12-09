@@ -126,8 +126,8 @@ So the amount of combinations is really huge.
 - **`$exclL`** (`NOT LIKE|ILIKE %val%`, not contains)
 - **`$inL`** (`LOWER(field) IN`, in range, **_accepts multiple values_**)
 - **`$notinL`** (`LOWER(field) NOT IN`, not in range, **_accepts multiple values_**)
-- **`$jsonbCont`** (`field @> value::jsonb`, JSONB containment, **_accepts a JSON object_** — only on `jsonb`/`json` columns)
-- **`$jsonbHasKey`** (`field ? 'key'`, JSONB key existence, **_value is the key name_** — only on `jsonb`/`json` columns)
+- **`$jsonbCont`** (JSON containment, **_accepts a JSON object_** — only on `json`/`jsonb` columns)
+- **`$jsonbHasKey`** (existence of a top-level key, **_value is the key name_** — only on `json`/`jsonb` columns)
 
 ### JSON fields (PostgreSQL & MySQL)
 
@@ -138,28 +138,47 @@ and sort on its sub-keys using the dotted notation `column.sub.key`:
 
 > ?s={"**metadata.address.city**": {"**\$eq**": "Paris"}}
 
+> ?sort=**metadata.stats.score**,**DESC**
+
 The dotted path is resolved to a JSON expression:
 
-- `metadata.country` → `"alias"."metadata"->>'country'`
-- `metadata.address.city` → `"alias"."metadata"#>>'{address,city}'` (PostgreSQL; nested paths)
+| field                   | PostgreSQL                              | MySQL                                                                  |
+| ----------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `metadata.country`      | `"alias"."metadata"->>'country'`        | `` JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.country')) ``      |
+| `metadata.address.city` | `"alias"."metadata"#>>'{address,city}'` | `` JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.address.city')) `` |
+
+It also works on the json column of a joined relation, by its name or by the
+`alias` of the join options: `company.metadata.country`.
 
 All standard operators work on json sub-fields (`$eq`, `$ne`, `$gt`, `$in`,
-`$isnull`, ...). Numeric comparisons (`$gt`, `$lt`, `$gte`, `$lte`, `$between`)
-are automatically cast to `::numeric` on PostgreSQL so `10 > 9` works as expected.
+`$isnull`, ...). The value at a path is read as text, so:
 
-Two operators apply to the whole json column (PostgreSQL only):
+- `$gt`, `$lt`, `$gte`, `$lte` and `$between` compare **as numbers when the
+  filter value is a number** (`metadata.stats.score||$gt||9`); rows whose value
+  is not a number never match. With any other filter value they compare as text;
+- a date in the filter is compared, as text, with its ISO 8601 form
+  (`2021-06-01T00:00:00.000Z`), which is how JSON usually holds dates;
+- sorting keeps the type of the values: numbers are sorted as numbers.
 
-> ?filter=**metadata**||**\$jsonbCont**||**{"country":"FR"}** (containment, `@>`)
+Two operators apply to a whole json column, of the entity or of a joined
+relation (`company.metadata`):
 
-> ?filter=**metadata**||**\$jsonbHasKey**||**tags** (key existence, `?`)
+> ?filter=**metadata**||**\$jsonbCont**||**{"country":"FR"}** (`@>` on PostgreSQL, `JSON_CONTAINS` on MySQL)
 
-Sorting on a json sub-field also works:
+> ?filter=**metadata**||**\$jsonbHasKey**||**tags** (`?` on PostgreSQL, `JSON_CONTAINS_PATH` on MySQL)
 
-> ?sort=**metadata.country**,**ASC**
+They answer `400 Bad Request` on a column that is not json, on a dotted path, or
+when the value of `$jsonbCont` is not valid JSON.
 
-**_Notice:_** the dotted notation is only interpreted as a json path when the
-first segment is an actual `json`/`jsonb` column of the entity. `relation.field`
-still refers to a joined relation.
+**_Notice:_**
+
+- the dotted notation is only read as a json path when it goes through an actual
+  `json`/`jsonb` column. `relation.field` still refers to a joined relation;
+- each key of a path must be an identifier (letters, digits and `_`, not
+  starting with a digit): array indexes (`metadata.tags.0`) and keys with other
+  characters (`metadata.some-key`) are rejected with `400 Bad Request`;
+- `simple-json` columns are stored as text and are not supported;
+- MariaDB uses the same expressions as MySQL but is not covered by the tests.
 
 ### filter
 

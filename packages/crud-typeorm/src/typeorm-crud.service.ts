@@ -22,6 +22,7 @@ import {
   ClassType,
   hasLength,
   isArrayFull,
+  isDate,
   isNil,
   isNull,
   isObject,
@@ -53,13 +54,20 @@ interface IAllowedRelation {
   allowedColumns: string[];
 }
 
+/** A json/jsonb column and the path of a value inside it (empty for the column itself). */
+interface IJsonField {
+  alias: string;
+  column: string;
+  path: string[];
+}
+
 export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   protected dbName: DataSourceOptions['type'];
   protected entityColumns: string[];
   protected entityPrimaryColumns: string[];
   protected entityHasDeleteColumn: boolean = false;
   protected entityColumnsHash: ObjectLiteral = {};
-  protected jsonbColumnsHash: Set<string> = new Set();
+  protected joinAliasesMetadata: Map<string, EntityMetadata> = new Map();
   protected entityRelationsHash: Map<string, IAllowedRelation> = new Map();
   protected sqlInjectionRegEx: RegExp[] = [
     /(%27)|(\')|(--)|(%23)|(#)/gi,
@@ -326,11 +334,14 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       }
     }
 
+    const joinOptions = options.query?.join || {};
+    // the search runs before the joins and may use the alias of a joined relation
+    this.setJoinAliasesMetadata(joinOptions);
+
     // search
     this.setSearchCondition(builder, parsed.search, options.operators?.custom);
 
     // set joins
-    const joinOptions = options.query?.join || {};
     const allowedJoins = objKeys(joinOptions);
 
     if (hasLength(allowedJoins)) {
@@ -361,7 +372,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     if (many) {
       // set sort (order by)
       const sort = this.getSort(parsed, options.query);
-      builder.orderBy(sort);
+      builder.orderBy(this.selectSortExpressions(builder, sort));
 
       // set take
       const take = this.getTake(parsed, options.query);
@@ -421,9 +432,6 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         return prop.propertyPath;
       }
       this.entityColumnsHash[prop.propertyName] = prop.databasePath;
-      if (['jsonb', 'json'].includes(String(prop.type))) {
-        this.jsonbColumnsHash.add(prop.propertyName);
-      }
       return prop.propertyName;
     });
     this.entityPrimaryColumns = this.repo.metadata.columns
@@ -1019,9 +1027,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     const i = ['mysql', 'mariadb'].includes(this.dbName) ? '`' : '"';
     const cols = field.split('.');
 
-    // jsonb column with a dotted path, e.g. `metadata.address.city`
-    if (cols.length > 1 && this.isJsonbColumn(cols[0])) {
-      return this.buildJsonbExpression(cols[0], cols.slice(1));
+    // json column with a dotted path, e.g. `metadata.address.city`
+    const json = this.getJsonField(field);
+    if (json && json.path.length) {
+      return sort ? this.getJsonSortExpression(json) : this.getJsonTextExpression(json);
     }
 
     switch (cols.length) {
@@ -1046,41 +1055,149 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(field);
   }
 
-  protected isJsonbColumn(name: string): boolean {
-    return this.jsonbColumnsHash.has(name);
+  protected isMysql(): boolean {
+    return ['mysql', 'mariadb'].includes(this.dbName);
   }
 
-  /** True when the resolved field is a jsonb path expression (->> or #>>). */
-  protected isJsonbExpression(field: string): boolean {
-    return field.includes('->>') || field.includes('#>>');
+  /** Remembers the entity behind each `alias` of the join options. */
+  protected setJoinAliasesMetadata(joinOptions: JoinOptions) {
+    for (const field of objKeys(joinOptions)) {
+      const alias = joinOptions[field] && joinOptions[field].alias;
+
+      if (alias && !this.joinAliasesMetadata.has(alias)) {
+        let metadata = this.repo.metadata;
+
+        for (const relationName of field.split('.')) {
+          const relation =
+            metadata &&
+            metadata.relations.find((rel) => rel.propertyName === relationName);
+          metadata = relation ? relation.inverseEntityMetadata : undefined;
+        }
+
+        if (metadata) {
+          this.joinAliasesMetadata.set(alias, metadata);
+        }
+      }
+    }
   }
 
   /**
-   * SQL expression for a path inside a jsonb column, e.g.
-   * `metadata.country` -> `"alias"."metadata"->>'country'`
-   * `metadata.address.city` -> `"alias"."metadata"#>>'{address,city}'`
+   * Resolves a field that is a json/jsonb column (`metadata`,
+   * `relation.metadata`) or a path inside one (`metadata.address.city`,
+   * `relation.metadata.country`). Returns `undefined` for any other field.
    */
-  protected buildJsonbExpression(column: string, path: string[]): string {
-    /* istanbul ignore next */
-    const q = ['mysql', 'mariadb'].includes(this.dbName) ? '`' : '"';
-    const dbColName =
-      this.entityColumnsHash[column] !== column ? this.entityColumnsHash[column] : column;
-    const col = `${q}${this.alias}${q}.${q}${dbColName}${q}`;
+  protected getJsonField(field: string): IJsonField {
+    const cols = field.split('.');
+    let metadata = this.repo.metadata;
+    let alias = this.alias;
 
-    if (path.length === 1) {
-      return `${col}->>'${path[0]}'`;
+    for (let i = 0; i < cols.length; i++) {
+      const column = metadata.ownColumns.find(
+        (col) => col.propertyName === cols[i] && !col.embeddedMetadata,
+      );
+
+      if (column) {
+        return ['json', 'jsonb'].includes(String(column.type))
+          ? { alias, column: column.databaseName, path: cols.slice(i + 1) }
+          : undefined;
+      }
+
+      const relation = metadata.relations.find((rel) => rel.propertyName === cols[i]);
+
+      if (relation) {
+        metadata = relation.inverseEntityMetadata;
+      } else if (i === 0 && this.joinAliasesMetadata.has(cols[i])) {
+        metadata = this.joinAliasesMetadata.get(cols[i]);
+      } else {
+        return undefined;
+      }
+
+      // a joined relation is aliased by its own name or by its `alias` option
+      alias = cols[i];
     }
 
-    return `${col}#>>'{${path.join(',')}}'`;
+    return undefined;
+  }
+
+  protected getJsonColumn(json: IJsonField): string {
+    const q = this.isMysql() ? '`' : '"';
+    return `${q}${json.alias}${q}.${q}${json.column}${q}`;
+  }
+
+  /**
+   * SQL expression of the text at a path inside a json column, e.g. on PostgreSQL
+   * `metadata.country` -> `"alias"."metadata"->>'country'`
+   * `metadata.address.city` -> `"alias"."metadata"#>>'{address,city}'`
+   * and on MySQL `JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.address.city'))`.
+   * The path segments are identifiers: `isValidFieldName` has checked the field.
+   */
+  protected getJsonTextExpression(json: IJsonField): string {
+    const col = this.getJsonColumn(json);
+
+    if (this.isMysql()) {
+      return `JSON_UNQUOTE(JSON_EXTRACT(${col}, '$.${json.path.join('.')}'))`;
+    }
+
+    return json.path.length === 1
+      ? `${col}->>'${json.path[0]}'`
+      : `${col}#>>'{${json.path.join(',')}}'`;
+  }
+
+  /**
+   * SQL expression of the json value at a path inside a json column. Sorting on
+   * it keeps the type of the values: numbers are sorted as numbers, not as text.
+   */
+  protected getJsonSortExpression(json: IJsonField): string {
+    const col = this.getJsonColumn(json);
+
+    return this.isMysql()
+      ? `JSON_EXTRACT(${col}, '$.${json.path.join('.')}')`
+      : `(${col})::jsonb#>'{${json.path.join(',')}}'`;
+  }
+
+  /**
+   * Number held by the text expression of a json path, `NULL` when the text is
+   * not a number: a row with another kind of value must not fail the query.
+   * No `?` in the pattern: the MySQL driver would take it for a parameter.
+   */
+  protected getJsonNumericExpression(field: string): string {
+    const pattern = `'^-{0,1}[0-9]+([.][0-9]+){0,1}$'`;
+
+    return this.isMysql()
+      ? `(CASE WHEN ${field} REGEXP ${pattern} THEN ${field} + 0 END)`
+      : `(CASE WHEN ${field} ~ ${pattern} THEN (${field})::numeric END)`;
+  }
+
+  /**
+   * TypeORM reads a sort key as `alias.property`, so an expression has to be
+   * selected under an alias to be sorted on (a paginated query with joins fails
+   * otherwise).
+   */
+  protected selectSortExpressions(
+    builder: SelectQueryBuilder<T>,
+    sort: ObjectLiteral,
+  ): ObjectLiteral {
+    const orderBy: ObjectLiteral = {};
+
+    objKeys(sort).forEach((key, i) => {
+      if (this.isValidFieldName(key)) {
+        orderBy[key] = sort[key];
+      } else {
+        const alias = `sort_expression_${i}`;
+        builder.addSelect(key, alias);
+        orderBy[alias] = sort[key];
+      }
+    });
+
+    return orderBy;
   }
 
   protected mapSort(sort: QuerySort[]) {
     const params: ObjectLiteral = {};
 
     for (let i = 0; i < sort.length; i++) {
-      // check the raw field name (isValidFieldName already ran inside
-      // getFieldWithAlias); checking the built expression would false-positive
-      // on the quotes of a jsonb path like "alias"."col"->>'key'
+      // check the raw field name: the expression built for a json path has
+      // quotes of its own, e.g. "alias"."col"->>'key'
       const checkedFiled = this.checkSqlInjection(sort[i].field);
       const field = this.getFieldWithAlias(checkedFiled, true);
       params[field] = sort[i].order;
@@ -1105,13 +1222,29 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       cond.operator = ('$' + cond.operator) as ComparisonOperator;
     }
 
-    // numeric comparisons on a jsonb path need an explicit cast, Postgres
-    // would otherwise compare the extracted text lexicographically
-    if (
-      this.isJsonbExpression(field) &&
-      ['$gt', '$lt', '$gte', '$lte', '$between'].includes(cond.operator)
-    ) {
-      field = `(${field})::numeric`;
+    const json = this.getJsonField(cond.field);
+
+    if (json && json.path.length) {
+      const values: any[] = Array.isArray(cond.value) ? cond.value : [cond.value];
+
+      // the value at a json path is extracted as text: compare it as a number
+      // when the filter gives numbers, as text otherwise
+      if (
+        ['$gt', '$lt', '$gte', '$lte', '$between'].includes(cond.operator) &&
+        values.every((value) => typeof value === 'number')
+      ) {
+        field = this.getJsonNumericExpression(field);
+      }
+
+      // json holds dates as ISO strings
+      if (values.some((value) => isDate(value))) {
+        const toText = (value: any) => (isDate(value) ? value.toISOString() : value);
+        cond = {
+          ...cond,
+          value: Array.isArray(cond.value) ? cond.value.map(toText) : toText(cond.value),
+        };
+        params = { [param]: cond.value };
+      }
     }
 
     switch (cond.operator) {
@@ -1238,18 +1371,25 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         break;
 
       case '$jsonbCont':
-        // field is the whole json/jsonb column, value is an object (or its JSON
-        // string, as produced by the query-string parser) to match with @>
-        str = `${field}::jsonb @> :${param}::jsonb`;
-        params = {
-          [param]:
-            typeof cond.value === 'string' ? cond.value : JSON.stringify(cond.value),
-        };
+        // field is a whole json/jsonb column, value is an object (or its JSON
+        // string, as the query-string parser leaves it)
+        this.checkFilterIsJsonColumn(cond, json);
+        str = this.isMysql()
+          ? `JSON_CONTAINS(${field}, :${param})`
+          : `${field}::jsonb @> :${param}::jsonb`;
+        params = { [param]: this.getJsonFilterValue(cond) };
         break;
 
       case '$jsonbHasKey':
-        // field is the whole json/jsonb column, value is the key name
-        str = `${field}::jsonb ? :${param}`;
+        // field is a whole json/jsonb column, value is the name of a key
+        this.checkFilterIsJsonColumn(cond, json);
+        if (this.isMysql()) {
+          str = `JSON_CONTAINS_PATH(${field}, 'one', :${param})`;
+          params = { [param]: `$.${JSON.stringify(String(cond.value))}` };
+        } else {
+          str = `${field}::jsonb ? :${param}`;
+          params = { [param]: String(cond.value) };
+        }
         break;
 
       /* istanbul ignore next */
@@ -1286,6 +1426,31 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     ) {
       this.throwBadRequestException(`Invalid column '${cond.field}' value`);
     }
+  }
+
+  protected checkFilterIsJsonColumn(cond: QueryFilter, json: IJsonField) {
+    if (!json || json.path.length) {
+      this.throwBadRequestException(
+        `Invalid column '${cond.field}': ${cond.operator} expects a json column`,
+      );
+    }
+  }
+
+  /** The JSON text of the value given to `$jsonbCont`. */
+  protected getJsonFilterValue(cond: QueryFilter): string {
+    if (typeof cond.value !== 'string') {
+      return JSON.stringify(cond.value);
+    }
+
+    try {
+      JSON.parse(cond.value);
+    } catch (_) {
+      this.throwBadRequestException(
+        `Invalid column '${cond.field}' value: JSON expected`,
+      );
+    }
+
+    return cond.value;
   }
 
   protected checkSqlInjection(field: string): string {

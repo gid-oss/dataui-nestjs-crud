@@ -104,6 +104,40 @@ describe('#request-query', () => {
         const expected = ['foo||eq||bar'];
         expect(qb.queryObject.filter).toIncludeSameMembers(expected);
       });
+      it('should set an object value as JSON', () => {
+        qb.setFilter({
+          field: 'foo',
+          operator: '$jsonbCont',
+          value: { bar: 'baz', nested: { n: 1 } },
+        });
+        const expected = ['foo||$jsonbCont||{"bar":"baz","nested":{"n":1}}'];
+        expect(qb.queryObject.filter).toIncludeSameMembers(expected);
+      });
+      it('should set an empty object value as JSON', () => {
+        qb.setFilter({ field: 'foo', operator: '$jsonbCont', value: {} });
+        expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$jsonbCont||{}']);
+      });
+      it('should set the key of $jsonbHasKey', () => {
+        qb.setFilter({ field: 'foo', operator: '$jsonbHasKey', value: 'bar' });
+        expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$jsonbHasKey||bar']);
+      });
+      it('should not set a date value as JSON', () => {
+        const date = new Date('2020-01-02T03:04:05.000Z');
+        qb.setFilter({ field: 'foo', operator: '$gt', value: date });
+        expect(qb.queryObject.filter).toIncludeSameMembers([`foo||$gt||${date}`]);
+      });
+      it('should not set an array value as JSON', () => {
+        qb.setFilter({ field: 'foo', operator: '$in', value: [1, 2] });
+        expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$in||1,2']);
+      });
+      it('should set no value, 1', () => {
+        qb.setFilter({ field: 'foo', operator: '$notnull' });
+        expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$notnull']);
+      });
+      it('should set no value, 2', () => {
+        qb.setFilter({ field: 'foo', operator: '$in', value: [] });
+        expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$in']);
+      });
     });
 
     describe('#setOr', () => {

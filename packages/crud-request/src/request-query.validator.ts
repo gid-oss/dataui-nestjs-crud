@@ -38,8 +38,6 @@ export const deprecatedComparisonOperatorsList = [
   'between',
   'contArr',
   'intersectsArr',
-  'jsonbCont',
-  'jsonbHasKey',
 ];
 export const comparisonOperatorsList = [
   ...deprecatedComparisonOperatorsList,
