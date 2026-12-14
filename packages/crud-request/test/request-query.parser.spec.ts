@@ -1,3 +1,4 @@
+import { getDateString } from '@dataui/crud-util';
 import { RequestQueryException } from '../src/exceptions/request-query.exception';
 import { ParamsOptions, ParsedRequestParams } from '../src/interfaces';
 import { RequestQueryBuilder } from '../src/request-query.builder';
@@ -57,6 +58,41 @@ describe('#request-query', () => {
           const expected = [];
           const test = qp.parseQuery(query);
           expect(test.filter).toMatchObject(expected);
+        });
+        it('should keep the JSON of an object value', () => {
+          const query = { filter: 'foo||$jsonbCont||{"bar":"baz","nested":{"n":1}}' };
+          const test = qp.parseQuery(query);
+          expect(test.filter[0]).toMatchObject({
+            field: 'foo',
+            operator: '$jsonbCont',
+            value: '{"bar":"baz","nested":{"n":1}}',
+          });
+        });
+        it('should keep the delimiter inside the JSON of $jsonbCont', () => {
+          const test = qp.parseQuery({ filter: 'foo||$jsonbCont||{"bar":"a||b"}' });
+          expect(test.filter[0].value).toBe('{"bar":"a||b"}');
+        });
+        it('should keep the JSON of an array value of $jsonbCont', () => {
+          const test = qp.parseQuery({ filter: 'foo||$jsonbCont||[{"a":1},"b,c"]' });
+          expect(test.filter[0].value).toBe('[{"a":1},"b,c"]');
+        });
+        it('should keep the string a date was read from', () => {
+          const test = qp.parseQuery({ filter: 'foo||$eq||2021-06-01' });
+          expect(test.filter[0].value).toEqual(new Date('2021-06-01'));
+          expect(getDateString(test.filter[0].value)).toBe('2021-06-01');
+          expect(getDateString(new Date())).toBeUndefined();
+        });
+        it('should parse $jsonbHasKey', () => {
+          const test = qp.parseQuery({ filter: 'foo||$jsonbHasKey||bar' });
+          expect(test.filter[0]).toMatchObject({
+            field: 'foo',
+            operator: '$jsonbHasKey',
+            value: 'bar',
+          });
+        });
+        it('should throw an error on a json operator without `$`', () => {
+          const query = { filter: 'foo||jsonbCont||{"bar":"baz"}' };
+          expect(qp.parseQuery.bind(qp, query)).toThrowError(RequestQueryException);
         });
         it('should throw an error, 1', () => {
           const query = { filter: 'foo||invalid||bar' };

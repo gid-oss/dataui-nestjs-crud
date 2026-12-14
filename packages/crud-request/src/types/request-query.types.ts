@@ -73,6 +73,8 @@ export enum CondOperator {
   NOT_IN_LOW = '$notinL',
   CONTAINS_ARRAY = '$contArr',
   INTERSECTS_ARRAY = '$intersectsArr',
+  JSONB_CONTAINS = '$jsonbCont',
+  JSONB_HAS_KEY = '$jsonbHasKey',
 }
 
 export type ComparisonOperator = DeprecatedCondOperator | keyof SFieldOperator | string;
@@ -110,6 +112,8 @@ export interface SFieldOperator {
   $notinL?: SFieldValues;
   $contArr?: Array<SPrimitivesVal>;
   $intersectsArr?: Array<SPrimitivesVal>;
+  $jsonbCont?: SFieldValues | { [key: string]: any };
+  $jsonbHasKey?: string;
   $or?: SFieldOperator;
   $and?: never;
   $not?: never;

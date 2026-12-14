@@ -27,6 +27,17 @@ export const isDateString = (val: any): boolean =>
     val,
   );
 export const isDate = (val: any): val is Date => val instanceof Date;
+
+const DATE_STRING = Symbol.for('@dataui/crud:date-string');
+/** A `Date` that remembers the string it was read from, see `getDateString`. */
+export const dateFromString = (val: string): Date => {
+  const date = new Date(val);
+  Object.defineProperty(date, DATE_STRING, { value: val });
+  return date;
+};
+/** The string a `Date` was read from, `undefined` when it was not made by `dateFromString`. */
+export const getDateString = (date: Date): string | undefined =>
+  (date as any)[DATE_STRING];
 export const isValue = (val: any): boolean =>
   isStringFull(val) || isNumber(val) || isBoolean(val) || isDate(val);
 export const hasValue = (val: any): boolean =>

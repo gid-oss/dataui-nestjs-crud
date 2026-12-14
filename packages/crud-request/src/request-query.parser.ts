@@ -3,6 +3,7 @@ import {
   hasValue,
   isArrayFull,
   isDate,
+  dateFromString,
   isDateString,
   isNil,
   isObject,
@@ -342,7 +343,8 @@ export class RequestQueryParser implements ParsedRequestParams {
       return parsed;
     } catch (ignored) {
       if (isDateString(val)) {
-        return new Date(val);
+        // keeps the string: a json value is compared with the text that was sent
+        return dateFromString(val);
       }
 
       return val;
@@ -400,7 +402,11 @@ export class RequestQueryParser implements ParsedRequestParams {
     const param = data.split(this._options.delim);
     const field = param[0];
     const operator = param[1] as ComparisonOperator;
-    let value = param[2] || '';
+    // the JSON of `$jsonbCont` may hold the delimiter
+    let value =
+      (['$jsonbCont', 'jsonbCont'].includes(operator)
+        ? param.slice(2).join(this._options.delim)
+        : param[2]) || '';
 
     if (isArrayValue.some((name) => name === operator)) {
       value = value.split(this._options.delimStr) as any;

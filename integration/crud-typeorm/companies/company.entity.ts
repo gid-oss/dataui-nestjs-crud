@@ -43,6 +43,12 @@ export class Company extends BaseEntity {
   @Column({ type: 'text', nullable: true, default: null })
   description: string;
 
+  @IsOptional({ always: true })
+  // `json` works on both postgres and mysql; postgres jsonb operators
+  // (->>, #>>, @>, ?) apply to json columns as well
+  @Column({ type: 'json', nullable: true, default: null })
+  metadata?: Record<string, any>;
+
   @DeleteDateColumn({ nullable: true })
   deletedAt?: Date;
 

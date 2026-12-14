@@ -29,6 +29,18 @@ describe('#request-query', () => {
     });
 
     describe('#validateComparisonOperator', () => {
+      it('should pass with the json operators', () => {
+        expect(validateComparisonOperator('$jsonbCont')).toBeUndefined();
+        expect(validateComparisonOperator('$jsonbHasKey')).toBeUndefined();
+      });
+      it('should not pass with the json operators without `$`', () => {
+        expect(validateComparisonOperator.bind(null, 'jsonbCont')).toThrowError(
+          RequestQueryException,
+        );
+        expect(validateComparisonOperator.bind(null, 'jsonbHasKey')).toThrowError(
+          RequestQueryException,
+        );
+      });
       it('should pass with common validator', () => {
         const withCustom = validateComparisonOperator('gt', {});
         const withoutCustom = validateComparisonOperator('gt');

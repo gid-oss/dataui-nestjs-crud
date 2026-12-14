@@ -126,6 +126,65 @@ So the amount of combinations is really huge.
 - **`$exclL`** (`NOT LIKE|ILIKE %val%`, not contains)
 - **`$inL`** (`LOWER(field) IN`, in range, **_accepts multiple values_**)
 - **`$notinL`** (`LOWER(field) NOT IN`, not in range, **_accepts multiple values_**)
+- **`$jsonbCont`** (JSON containment, **_accepts a JSON object_** — only on `json`/`jsonb` columns)
+- **`$jsonbHasKey`** (existence of a top-level key, **_value is the key name_** — only on `json`/`jsonb` columns)
+
+### JSON fields (PostgreSQL & MySQL)
+
+When a column is declared as `json` (or `jsonb` on PostgreSQL), you can filter
+and sort on its sub-keys using the dotted notation `column.sub.key`:
+
+> ?filter=**metadata.country**||**\$eq**||**FR**
+
+> ?s={"**metadata.address.city**": {"**\$eq**": "Paris"}}
+
+> ?sort=**metadata.stats.score**,**DESC**
+
+The dotted path is resolved to a JSON expression:
+
+| field                   | PostgreSQL                              | MySQL                                                                  |
+| ----------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `metadata.country`      | `"alias"."metadata"->>'country'`        | `` JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.country')) ``      |
+| `metadata.address.city` | `"alias"."metadata"#>>'{address,city}'` | `` JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.address.city')) `` |
+
+It also works on the json column of a joined relation, by its name or by the
+`alias` of the join options: `company.metadata.country`.
+
+All standard operators work on json sub-fields (`$eq`, `$ne`, `$gt`, `$in`,
+`$isnull`, ...). The value at a path is read as text, so:
+
+- `$gt`, `$lt`, `$gte`, `$lte` and `$between` compare **as numbers when the
+  filter value is a number** (`metadata.stats.score||$gt||9`); rows whose value
+  is not a number never match. With any other filter value they compare as text;
+- a number given with `$eq`, `$ne`, `$in` or `$notin` is compared as text:
+  `metadata.stats.score||$eq||10` does not match a stored `10.0`;
+- a date in the filter is compared as the text that was sent: JSON holds dates
+  as text, so `metadata.since||$eq||2021-06-01` matches `"2021-06-01"` and not
+  `"2021-06-01T00:00:00.000Z"`. Send dates in the form your data stores them;
+- a boolean in the filter is compared with the text `true` or `false`
+  (`metadata.active||$eq||true`);
+- a json `null` is read as `NULL`, like a missing key: `$isnull` matches both;
+- sorting keeps the type of the values: numbers are sorted as numbers.
+
+Two operators apply to a whole json column, of the entity or of a joined
+relation (`company.metadata`):
+
+> ?filter=**metadata**||**\$jsonbCont**||**{"country":"FR"}** (`@>` on PostgreSQL, `JSON_CONTAINS` on MySQL)
+
+> ?filter=**metadata**||**\$jsonbHasKey**||**tags** (`?` on PostgreSQL, `JSON_CONTAINS_PATH` on MySQL)
+
+They answer `400 Bad Request` on a column that is not json, on a dotted path, or
+when the value of `$jsonbCont` is not valid JSON.
+
+**_Notice:_**
+
+- the dotted notation is only read as a json path when it goes through an actual
+  `json`/`jsonb` column. `relation.field` still refers to a joined relation;
+- each key of a path must be an identifier (letters, digits and `_`, not
+  starting with a digit): array indexes (`metadata.tags.0`) and keys with other
+  characters (`metadata.some-key`) are rejected with `400 Bad Request`;
+- `simple-json` columns are stored as text and are not supported;
+- MariaDB uses the same expressions as MySQL but is not covered by the tests.
 
 ### filter
 
