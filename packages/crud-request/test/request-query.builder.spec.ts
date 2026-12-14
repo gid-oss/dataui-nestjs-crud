@@ -117,6 +117,18 @@ describe('#request-query', () => {
         qb.setFilter({ field: 'foo', operator: '$jsonbCont', value: {} });
         expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$jsonbCont||{}']);
       });
+      it('should set an array value of $jsonbCont as JSON', () => {
+        qb.setFilter({ field: 'foo', operator: '$jsonbCont', value: [{ a: 1 }] as any });
+        qb.setFilter({ field: 'bar', operator: '$jsonbCont', value: ['a', 'b'] });
+        expect(qb.queryObject.filter).toIncludeSameMembers([
+          'foo||$jsonbCont||[{"a":1}]',
+          'bar||$jsonbCont||["a","b"]',
+        ]);
+      });
+      it('should not set an array value of another operator as JSON', () => {
+        qb.setFilter({ field: 'foo', operator: '$in', value: ['a', 'b'] });
+        expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$in||a,b']);
+      });
       it('should set the key of $jsonbHasKey', () => {
         qb.setFilter({ field: 'foo', operator: '$jsonbHasKey', value: 'bar' });
         expect(qb.queryObject.filter).toIncludeSameMembers(['foo||$jsonbHasKey||bar']);

@@ -207,9 +207,12 @@ export class RequestQueryBuilder {
     validateCondition(filter, cond, customOperators);
     const d = this.options.delim;
 
-    // a plain object (the value of `$jsonbCont`) is sent as JSON
+    // a plain object is sent as JSON, and so is any value of `$jsonbCont` that is
+    // not already a string: an array is a valid JSON to look for
     const isJsonValue =
-      isObject(filter.value) && !Array.isArray(filter.value) && !isDate(filter.value);
+      (isObject(filter.value) && !Array.isArray(filter.value) && !isDate(filter.value)) ||
+      (['$jsonbCont', 'jsonbCont'].includes(filter.operator) &&
+        Array.isArray(filter.value));
     const value = isJsonValue ? JSON.stringify(filter.value) : filter.value;
 
     return (

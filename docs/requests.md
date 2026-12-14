@@ -156,8 +156,14 @@ All standard operators work on json sub-fields (`$eq`, `$ne`, `$gt`, `$in`,
 - `$gt`, `$lt`, `$gte`, `$lte` and `$between` compare **as numbers when the
   filter value is a number** (`metadata.stats.score||$gt||9`); rows whose value
   is not a number never match. With any other filter value they compare as text;
-- a date in the filter is compared, as text, with its ISO 8601 form
-  (`2021-06-01T00:00:00.000Z`), which is how JSON usually holds dates;
+- a number given with `$eq`, `$ne`, `$in` or `$notin` is compared as text:
+  `metadata.stats.score||$eq||10` does not match a stored `10.0`;
+- a date in the filter is compared as the text that was sent: JSON holds dates
+  as text, so `metadata.since||$eq||2021-06-01` matches `"2021-06-01"` and not
+  `"2021-06-01T00:00:00.000Z"`. Send dates in the form your data stores them;
+- a boolean in the filter is compared with the text `true` or `false`
+  (`metadata.active||$eq||true`);
+- a json `null` is read as `NULL`, like a missing key: `$isnull` matches both;
 - sorting keeps the type of the values: numbers are sorted as numbers.
 
 Two operators apply to a whole json column, of the entity or of a joined

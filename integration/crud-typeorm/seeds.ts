@@ -88,8 +88,18 @@ export class Seeds1544303473346 implements MigrationInterface {
           since: '2023-05-01T00:00:00.000Z',
         },
       },
-      { name: 'Name6', domain: 'Domain6' },
-      { name: 'Name7', domain: 'Domain7' },
+      {
+        name: 'Name6',
+        domain: 'Domain6',
+        // a json `null`, a boolean and a number that json writes with an exponent
+        metadata: { country: null, active: true, stats: { score: 1e21 } },
+      },
+      {
+        name: 'Name7',
+        domain: 'Domain7',
+        // a date without time, as a value and as a key
+        metadata: { active: false, since: '2021-06-01', '2021-06-01': 3 },
+      },
       { name: 'Name8', domain: 'Domain8' },
       { name: 'Name9', domain: 'Domain9', deletedAt: new Date() },
       { name: 'Name10', domain: 'Domain10' },
@@ -197,8 +207,8 @@ export class Seeds1544303473346 implements MigrationInterface {
 
     // notes
     await this.save(notesRepo, [
-      { revisionId: 1 },
-      { revisionId: 1 },
+      { revisionId: 1, ownerCompany: { id: 1 } as Company },
+      { revisionId: 1, ownerCompany: { id: 2 } as Company },
       { revisionId: 2 },
       { revisionId: 2 },
       { revisionId: 3 },

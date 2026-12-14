@@ -20,6 +20,7 @@ import {
 } from '@dataui/crud-request';
 import {
   ClassType,
+  getDateString,
   hasLength,
   isArrayFull,
   isDate,
@@ -68,6 +69,8 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   protected entityHasDeleteColumn: boolean = false;
   protected entityColumnsHash: ObjectLiteral = {};
   protected joinAliasesMetadata: Map<string, EntityMetadata> = new Map();
+  protected joinRelationsAliases: Map<string, string> = new Map();
+  protected joinAliasesRelations: Map<string, string> = new Map();
   protected entityRelationsHash: Map<string, IAllowedRelation> = new Map();
   protected sqlInjectionRegEx: RegExp[] = [
     /(%27)|(\')|(--)|(%23)|(#)/gi,
@@ -452,6 +455,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       : await this.createBuilder(parsed, options, true, withDeleted);
 
     if (shallow) {
+      this.setJoinAliasesMetadata(options.query?.join || {});
       this.setSearchCondition(builder, parsed.search, options.operators?.custom);
     }
 
@@ -1033,6 +1037,11 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       return sort ? this.getJsonSortExpression(json) : this.getJsonTextExpression(json);
     }
 
+    // json column of a joined relation: the relation may be joined under an alias
+    if (json && cols.length > 1) {
+      return sort ? `${json.alias}.${cols[cols.length - 1]}` : this.getJsonColumn(json);
+    }
+
     switch (cols.length) {
       case 1:
         if (sort) {
@@ -1059,12 +1068,21 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return ['mysql', 'mariadb'].includes(this.dbName);
   }
 
-  /** Remembers the entity behind each `alias` of the join options. */
+  /**
+   * Remembers, for the join options of the current request, the entity behind
+   * each `alias` and the alias of each relation that has one. Controllers that
+   * share a service may give the same alias to different relations, so nothing
+   * is kept from one request to the next.
+   */
   protected setJoinAliasesMetadata(joinOptions: JoinOptions) {
+    this.joinAliasesMetadata = new Map();
+    this.joinRelationsAliases = new Map();
+    this.joinAliasesRelations = new Map();
+
     for (const field of objKeys(joinOptions)) {
       const alias = joinOptions[field] && joinOptions[field].alias;
 
-      if (alias && !this.joinAliasesMetadata.has(alias)) {
+      if (alias) {
         let metadata = this.repo.metadata;
 
         for (const relationName of field.split('.')) {
@@ -1076,6 +1094,8 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
 
         if (metadata) {
           this.joinAliasesMetadata.set(alias, metadata);
+          this.joinRelationsAliases.set(field, alias);
+          this.joinAliasesRelations.set(alias, field);
         }
       }
     }
@@ -1090,8 +1110,22 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     const cols = field.split('.');
     let metadata = this.repo.metadata;
     let alias = this.alias;
+    // the relations followed so far, as the join options name them
+    let relationPath = '';
 
     for (let i = 0; i < cols.length; i++) {
+      // the relation first: a relation with no foreign key property has a join
+      // column of its own name
+      const relation = metadata.relations.find((rel) => rel.propertyName === cols[i]);
+
+      if (relation) {
+        metadata = relation.inverseEntityMetadata;
+        relationPath = relationPath ? `${relationPath}.${cols[i]}` : cols[i];
+        // a joined relation is aliased by its `alias` option or by its own name
+        alias = this.joinRelationsAliases.get(relationPath) || cols[i];
+        continue;
+      }
+
       const column = metadata.ownColumns.find(
         (col) => col.propertyName === cols[i] && !col.embeddedMetadata,
       );
@@ -1102,18 +1136,15 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
           : undefined;
       }
 
-      const relation = metadata.relations.find((rel) => rel.propertyName === cols[i]);
-
-      if (relation) {
-        metadata = relation.inverseEntityMetadata;
-      } else if (i === 0 && this.joinAliasesMetadata.has(cols[i])) {
+      // then the alias of a join: a column of the entity with the same name wins
+      if (i === 0 && this.joinAliasesMetadata.has(cols[i])) {
         metadata = this.joinAliasesMetadata.get(cols[i]);
-      } else {
-        return undefined;
+        relationPath = this.joinAliasesRelations.get(cols[i]);
+        alias = cols[i];
+        continue;
       }
 
-      // a joined relation is aliased by its own name or by its `alias` option
-      alias = cols[i];
+      return undefined;
     }
 
     return undefined;
@@ -1128,14 +1159,17 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * SQL expression of the text at a path inside a json column, e.g. on PostgreSQL
    * `metadata.country` -> `"alias"."metadata"->>'country'`
    * `metadata.address.city` -> `"alias"."metadata"#>>'{address,city}'`
-   * and on MySQL `JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.address.city'))`.
+   * and on MySQL `JSON_UNQUOTE(JSON_EXTRACT(`alias`.`metadata`, '$.address.city'))`,
+   * inside a `CASE` that turns a json `null` into `NULL`, as `->>` does:
+   * `JSON_UNQUOTE` alone gives the text `null`.
    * The path segments are identifiers: `isValidFieldName` has checked the field.
    */
   protected getJsonTextExpression(json: IJsonField): string {
     const col = this.getJsonColumn(json);
 
     if (this.isMysql()) {
-      return `JSON_UNQUOTE(JSON_EXTRACT(${col}, '$.${json.path.join('.')}'))`;
+      const value = `JSON_EXTRACT(${col}, '$.${json.path.join('.')}')`;
+      return `(CASE WHEN JSON_TYPE(${value}) = 'NULL' THEN NULL ELSE JSON_UNQUOTE(${value}) END)`;
     }
 
     return json.path.length === 1
@@ -1150,9 +1184,13 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   protected getJsonSortExpression(json: IJsonField): string {
     const col = this.getJsonColumn(json);
 
-    return this.isMysql()
-      ? `JSON_EXTRACT(${col}, '$.${json.path.join('.')}')`
-      : `(${col})::jsonb#>'{${json.path.join(',')}}'`;
+    // a json `null` is sorted as `NULL`, like a missing key
+    if (this.isMysql()) {
+      const value = `JSON_EXTRACT(${col}, '$.${json.path.join('.')}')`;
+      return `(CASE WHEN JSON_TYPE(${value}) = 'NULL' THEN NULL ELSE ${value} END)`;
+    }
+
+    return `NULLIF((${col})::jsonb#>'{${json.path.join(',')}}', 'null'::jsonb)`;
   }
 
   /**
@@ -1161,7 +1199,9 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * No `?` in the pattern: the MySQL driver would take it for a parameter.
    */
   protected getJsonNumericExpression(field: string): string {
-    const pattern = `'^-{0,1}[0-9]+([.][0-9]+){0,1}$'`;
+    // with an optional exponent: json writes large numbers as `1e+21`. The
+    // exponent has 3 digits at most: a larger one would overflow the cast
+    const pattern = `'^-{0,1}[0-9]+([.][0-9]+){0,1}([eE][+-]{0,1}[0-9]{1,3}){0,1}$'`;
 
     return this.isMysql()
       ? `(CASE WHEN ${field} REGEXP ${pattern} THEN ${field} + 0 END)`
@@ -1228,20 +1268,33 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       const values: any[] = Array.isArray(cond.value) ? cond.value : [cond.value];
 
       // the value at a json path is extracted as text: compare it as a number
-      // when the filter gives numbers, as text otherwise
-      if (
+      // when the filter gives numbers, as text otherwise. The request parser
+      // leaves some numbers as strings (`9.0`, `1e21`).
+      const numeric =
         ['$gt', '$lt', '$gte', '$lte', '$between'].includes(cond.operator) &&
-        values.every((value) => typeof value === 'number')
-      ) {
+        values.every((value) => this.isJsonNumber(value));
+
+      if (numeric) {
         field = this.getJsonNumericExpression(field);
       }
 
-      // json holds dates as ISO strings
-      if (values.some((value) => isDate(value))) {
-        const toText = (value: any) => (isDate(value) ? value.toISOString() : value);
+      // MySQL would compare a number or a boolean parameter with the number the
+      // text converts to, so every value of a text comparison is given as text
+      const toParam = (value: any) =>
+        numeric
+          ? this.isMysql()
+            ? Number(value)
+            : value
+          : typeof value === 'number' || typeof value === 'boolean' || isDate(value)
+          ? this.getJsonText(value)
+          : value;
+
+      if (values.some((value) => toParam(value) !== value)) {
         cond = {
           ...cond,
-          value: Array.isArray(cond.value) ? cond.value.map(toText) : toText(cond.value),
+          value: Array.isArray(cond.value)
+            ? cond.value.map(toParam)
+            : toParam(cond.value),
         };
         params = { [param]: cond.value };
       }
@@ -1373,7 +1426,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       case '$jsonbCont':
         // field is a whole json/jsonb column, value is an object (or its JSON
         // string, as the query-string parser leaves it)
+        // the column is quoted here: TypeORM does not recognize `relation.column`
+        // when `::jsonb` follows it
         this.checkFilterIsJsonColumn(cond, json);
+        field = this.getJsonColumn(json);
         str = this.isMysql()
           ? `JSON_CONTAINS(${field}, :${param})`
           : `${field}::jsonb @> :${param}::jsonb`;
@@ -1383,12 +1439,13 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       case '$jsonbHasKey':
         // field is a whole json/jsonb column, value is the name of a key
         this.checkFilterIsJsonColumn(cond, json);
+        field = this.getJsonColumn(json);
         if (this.isMysql()) {
           str = `JSON_CONTAINS_PATH(${field}, 'one', :${param})`;
-          params = { [param]: `$.${JSON.stringify(String(cond.value))}` };
+          params = { [param]: `$.${JSON.stringify(this.getJsonText(cond.value))}` };
         } else {
           str = `${field}::jsonb ? :${param}`;
-          params = { [param]: String(cond.value) };
+          params = { [param]: this.getJsonText(cond.value) };
         }
         break;
 
@@ -1426,6 +1483,23 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     ) {
       this.throwBadRequestException(`Invalid column '${cond.field}' value`);
     }
+  }
+
+  /**
+   * The text a filter value is compared with in json. A date read from the
+   * request is the string that was sent: json holds dates as text, in a form
+   * only the client knows. Any other `Date` is its ISO 8601 form.
+   */
+  protected getJsonText(value: any): string {
+    return isDate(value) ? getDateString(value) || value.toISOString() : String(value);
+  }
+
+  protected isJsonNumber(value: any): boolean {
+    return (
+      typeof value === 'number' ||
+      (typeof value === 'string' &&
+        /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$/.test(value))
+    );
   }
 
   protected checkFilterIsJsonColumn(cond: QueryFilter, json: IJsonField) {
