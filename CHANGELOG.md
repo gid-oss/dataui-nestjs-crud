@@ -1,5 +1,23 @@
 # Changelog
 
+## [6.0.0](https://github.com/gid-oss/dataui-nestjs-crud/compare/v5.3.6...v6.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* the packages now require NestJS 10, 11 or 12 and TypeORM 0.3 or 1, and npm refuses to install them next to older versions. Projects on NestJS 8 or 9 can stay on version 5 (`npm i @dataui/crud@5 @dataui/crud-typeorm@5`), which still works there but no longer receives new features. Projects on TypeORM 0.2 stay on `@dataui/crud-typeorm@~5.1`, as before.
+
+### Features
+
+* **crud-typeorm:** support TypeORM 1.x ([6a6ef94](https://github.com/gid-oss/dataui-nestjs-crud/commit/6a6ef9406587a75f5aa8dc3c994d6b8c02e278c3))
+* declare the supported NestJS and TypeORM versions as peer dependencies ([#92](https://github.com/gid-oss/dataui-nestjs-crud/issues/92)) ([a2c04b3](https://github.com/gid-oss/dataui-nestjs-crud/commit/a2c04b3134ddd568948c9b9530f14e1b074373d4))
+
+
+### Bug Fixes
+
+* **crud-request:** support the default query parser of Express 5 ([fcdf296](https://github.com/gid-oss/dataui-nestjs-crud/commit/fcdf29698b24ba26a35a0121fa136ccb3e7b524f))
+* **crud:** support NestJS 12 and @nestjs/swagger 11 and later ([2d6fb11](https://github.com/gid-oss/dataui-nestjs-crud/commit/2d6fb116ed2d0eb84451eb22ddfaa47624046caf))
+
 ## [5.3.6](https://github.com/gid-oss/dataui-nestjs-crud/compare/v5.3.5...v5.3.6) (2026-12-06)
 
 
