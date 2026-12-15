@@ -2,7 +2,7 @@ import { BadRequestException, Controller, INestApplication } from '@nestjs/commo
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { RequestQueryBuilder } from '@dataui/crud-request';
+import { RequestQueryBuilder, SCondition } from '@dataui/crud-request';
 import request from 'supertest';
 
 import { Company } from '../../../integration/crud-typeorm/companies';
@@ -644,7 +644,7 @@ describe('#crud-typeorm', () => {
         expect(res.body[0].id).toBe(1);
       });
       it('should return with search, 10', async () => {
-        const query = qb.search({ id: null }).query();
+        const query = qb.search({ id: null } as SCondition).query();
         const res = await projects2().query(query).expect(200);
         expect(res.body).toBeArrayOfSize(0);
       });

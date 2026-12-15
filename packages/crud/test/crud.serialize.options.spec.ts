@@ -86,7 +86,7 @@ describe('#crud', () => {
 
       @Override()
       async getMany(@ParsedRequest() req: CrudRequest) {
-        const items = (await this.base.getManyBase(req)) as TestSerialize2Model[];
+        const items = (await this.base.getManyBase!(req)) as TestSerialize2Model[];
         const response = new GetManyModelResponseDto();
         response.items = items;
         return response;

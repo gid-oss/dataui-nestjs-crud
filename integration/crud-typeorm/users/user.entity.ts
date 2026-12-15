@@ -31,12 +31,12 @@ const { CREATE, UPDATE } = CrudValidationGroups;
 
 export class Name {
   @IsString({ always: true })
-  @Column({ nullable: true })
-  first: string;
+  @Column({ type: 'varchar', nullable: true })
+  first!: string | null;
 
   @IsString({ always: true })
-  @Column({ nullable: true })
-  last: string;
+  @Column({ type: 'varchar', nullable: true })
+  last!: string | null;
 }
 
 // tslint:disable-next-line:max-classes-per-file
@@ -48,20 +48,20 @@ export class User extends BaseEntity {
   @MaxLength(255, { always: true })
   @IsEmail({ require_tld: false }, { always: true })
   @Column({ type: 'varchar', length: 255, nullable: false, unique: true })
-  email: string;
+  email!: string;
 
   @IsOptional({ groups: [UPDATE] })
   @IsNotEmpty({ groups: [CREATE] })
   @IsBoolean({ always: true })
   @Column({ type: 'boolean', default: true })
-  isActive: boolean;
+  isActive!: boolean;
 
   @Type((t) => Name)
   @Column((type) => Name)
-  name: Name;
+  name!: Name;
 
-  @Column({ nullable: true })
-  profileId?: number;
+  @Column({ type: 'int', nullable: true })
+  profileId?: number | null;
 
   @Column({ nullable: false })
   companyId?: number;

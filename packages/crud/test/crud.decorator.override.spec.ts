@@ -55,7 +55,7 @@ describe('#crud', () => {
         @ParsedBody() dto: CreateManyDto<TestModel>,
         @ParsedRequest() req: CrudRequest,
       ) {
-        return this.base.createManyBase(req, dto);
+        return this.base.createManyBase!(req, dto);
       }
     }
 

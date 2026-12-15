@@ -5,6 +5,7 @@
     "useDefineForClassFields": false,
     "declaration": true,
     "noImplicitAny": false,
+    "strict": true,
     "noUnusedLocals": false,
     "removeComments": true,
     "noLib": false,

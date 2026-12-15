@@ -36,7 +36,7 @@ export class CrudRequestInterceptor
 
         parser.parseQuery(req.query, crudOptions.operators?.custom);
 
-        let auth = null;
+        let auth: { filter?: any; or?: any; auth?: any } | null = null;
         if (!isNil(ctrlOptions)) {
           const search = this.getSearch(parser, crudOptions, action, req.params);
           auth = this.getAuth(parser, crudOptions, req);
@@ -92,9 +92,9 @@ export class CrudRequestInterceptor
     const paramsSearch = this.getParamsSearch(parser, crudOptions, params);
 
     // if `CrudOptions.query.filter` is a function then return transformed query search conditions
-    if (isFunction(crudOptions.query.filter)) {
+    if (isFunction(crudOptions.query!.filter)) {
       const filterCond =
-        (crudOptions.query.filter as QueryFilterFunction)(
+        (crudOptions.query!.filter as QueryFilterFunction)(
           parser.search,
           action === CrudActions.ReadAll,
         ) || /* istanbul ignore next */ {};
@@ -103,9 +103,9 @@ export class CrudRequestInterceptor
     }
 
     // if `CrudOptions.query.filter` is array or search condition type
-    const optionsFilter = isArrayFull(crudOptions.query.filter)
-      ? (crudOptions.query.filter as QueryFilter[]).map(parser.convertFilterToSearch)
-      : [(crudOptions.query.filter as SCondition) || {}];
+    const optionsFilter = isArrayFull(crudOptions.query!.filter)
+      ? (crudOptions.query!.filter as QueryFilter[]).map(parser.convertFilterToSearch)
+      : [(crudOptions.query!.filter as SCondition) || {}];
 
     let search: SCondition[] = [];
 
@@ -154,7 +154,7 @@ export class CrudRequestInterceptor
     params?: any,
   ): SCondition[] {
     if (params) {
-      parser.parseParams(params, crudOptions.params);
+      parser.parseParams(params, crudOptions.params!);
 
       return isArrayFull(parser.paramsFilter)
         ? parser.paramsFilter.map(parser.convertFilterToSearch)
@@ -188,25 +188,25 @@ export class CrudRequestInterceptor
       }
 
       if (isFunction(crudOptions.auth.or)) {
-        auth.or = crudOptions.auth.or(userOrRequest);
+        auth.or = crudOptions.auth.or!(userOrRequest);
       }
 
       if (isFunction(crudOptions.auth.filter) && !auth.or) {
         auth.filter =
-          crudOptions.auth.filter(userOrRequest) || /* istanbul ignore next */ {};
+          crudOptions.auth.filter!(userOrRequest) || /* istanbul ignore next */ {};
       }
 
       if (isFunction(crudOptions.auth.persist)) {
-        parser.setAuthPersist(crudOptions.auth.persist(userOrRequest));
+        parser.setAuthPersist(crudOptions.auth.persist!(userOrRequest));
       }
 
       const options: ClassTransformOptions = {};
       if (isFunction(crudOptions.auth.classTransformOptions)) {
-        Object.assign(options, crudOptions.auth.classTransformOptions(userOrRequest));
+        Object.assign(options, crudOptions.auth.classTransformOptions!(userOrRequest));
       }
 
       if (isFunction(crudOptions.auth.groups)) {
-        options.groups = crudOptions.auth.groups(userOrRequest);
+        options.groups = crudOptions.auth.groups!(userOrRequest);
       }
       parser.setClassTransformOptions(options);
     }

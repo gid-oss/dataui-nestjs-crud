@@ -64,24 +64,24 @@ export class CrudResponseInterceptor
     const options: ClassTransformOptions = {};
     /* istanbul ignore else */
     if (isFunction(crudOptions.auth?.classTransformOptions)) {
-      const userOrRequest = crudOptions.auth.property
-        ? req[crudOptions.auth.property]
+      const userOrRequest = crudOptions.auth!.property
+        ? req[crudOptions.auth!.property]
         : req;
-      Object.assign(options, crudOptions.auth.classTransformOptions(userOrRequest));
+      Object.assign(options, crudOptions.auth!.classTransformOptions!(userOrRequest));
     }
 
     /* istanbul ignore else */
     if (isFunction(crudOptions.auth?.groups)) {
-      const userOrRequest = crudOptions.auth.property
-        ? req[crudOptions.auth.property]
+      const userOrRequest = crudOptions.auth!.property
+        ? req[crudOptions.auth!.property]
         : req;
-      options.groups = crudOptions.auth.groups(userOrRequest);
+      options.groups = crudOptions.auth!.groups!(userOrRequest);
     }
 
     switch (action) {
       case CrudActions.ReadAll:
         return isArray
-          ? (data as any[]).map((item) => this.transform(serialize.get, item, options))
+          ? (data as any[]).map((item) => this.transform(serialize!.get, item, options))
           : this.transform(dto, data, options);
       case CrudActions.CreateMany:
         return isArray

@@ -3,16 +3,16 @@ import { Exclude } from 'class-transformer';
 
 export class GetCompanyResponseDto {
   @ApiProperty({ type: 'number' })
-  id: string;
+  id!: string;
 
   @ApiProperty({ type: 'string' })
-  name: string;
+  name!: string;
 
   @ApiProperty({ type: 'string' })
-  domain: string;
+  domain!: string;
 
   @ApiProperty({ type: 'string' })
-  description: string;
+  description!: string;
 
   @Exclude()
   createdAt: any;

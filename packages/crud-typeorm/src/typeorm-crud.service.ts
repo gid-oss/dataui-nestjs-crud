@@ -53,10 +53,13 @@ interface IAllowedRelation {
   allowedColumns: string[];
 }
 
-export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
+export class TypeOrmCrudService<T extends ObjectLiteral> extends CrudService<
+  T,
+  DeepPartial<T>
+> {
   protected dbName: DataSourceOptions['type'];
-  protected entityColumns: string[];
-  protected entityPrimaryColumns: string[];
+  protected entityColumns!: string[];
+  protected entityPrimaryColumns!: string[];
   protected entityHasDeleteColumn: boolean = false;
   protected entityColumnsHash: ObjectLiteral = {};
   protected entityRelationsHash: Map<string, IAllowedRelation> = new Map();
@@ -122,7 +125,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * @param dto
    */
   public async createOne(req: CrudRequest, dto: DeepPartial<T>): Promise<T> {
-    const { returnShallow } = req.options.routes.createOneBase;
+    const { returnShallow } = req.options.routes!.createOneBase!;
     const entity = this.prepareEntityBeforeSave(dto, req.parsed);
 
     /* istanbul ignore if */
@@ -182,10 +185,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * @param dto
    */
   public async updateOne(req: CrudRequest, dto: DeepPartial<T>): Promise<T> {
-    const { allowParamsOverride, returnShallow } = req.options.routes.updateOneBase;
+    const { allowParamsOverride, returnShallow } = req.options.routes!.updateOneBase!;
     const paramsFilters = this.getParamFilters(req.parsed);
     // disable cache while updating
-    req.options.query.cache = false;
+    req.options.query!.cache = false;
     const found = await this.getOneOrFail(req, returnShallow);
 
     const toSave = !allowParamsOverride
@@ -217,7 +220,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    */
   public async recoverOne(req: CrudRequest): Promise<T> {
     // disable cache while recovering
-    req.options.query.cache = false;
+    req.options.query!.cache = false;
     const found = await this.getOneOrFail(req, false, true);
     return this.repo.recover(found as DeepPartial<T>);
   }
@@ -228,10 +231,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * @param dto
    */
   public async replaceOne(req: CrudRequest, dto: DeepPartial<T>): Promise<T> {
-    const { allowParamsOverride, returnShallow } = req.options.routes.replaceOneBase;
+    const { allowParamsOverride, returnShallow } = req.options.routes!.replaceOneBase!;
     const paramsFilters = this.getParamFilters(req.parsed);
     // disable cache while replacing
-    req.options.query.cache = false;
+    req.options.query!.cache = false;
     const [_, found] = await oO(this.getOneOrFail(req, returnShallow));
     const toSave = !allowParamsOverride
       ? { ...(found || {}), ...dto, ...paramsFilters, ...req.parsed.authPersist }
@@ -272,15 +275,15 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * @param req
    */
   public async deleteOne(req: CrudRequest): Promise<void | T> {
-    const { returnDeleted } = req.options.routes.deleteOneBase;
+    const { returnDeleted } = req.options.routes!.deleteOneBase!;
     // disable cache while deleting
-    req.options.query.cache = false;
+    req.options.query!.cache = false;
     const found = await this.getOneOrFail(req, returnDeleted);
     const toReturn = returnDeleted
       ? plainToClass(this.entityType, { ...found }, req.parsed.classTransformOptions)
       : undefined;
     const deleted =
-      req.options.query.softDelete === true
+      req.options.query!.softDelete === true
         ? await this.repo.softRemove(found as DeepPartial<T>)
         : await this.repo.remove(found);
     return toReturn;
@@ -314,12 +317,12 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     // create query builder
     const builder = this.repo.createQueryBuilder(this.alias);
     // get select fields
-    const select = this.getSelect(parsed, options.query);
+    const select = this.getSelect(parsed, options.query!);
     // select fields
     builder.select(select);
 
     // if soft deleted is enabled add where statement to filter deleted records
-    if (this.entityHasDeleteColumn && options.query.softDelete) {
+    if (this.entityHasDeleteColumn && options.query!.softDelete) {
       if (parsed.includeDeleted === 1 || withDeleted) {
         builder.withDeleted();
       }
@@ -359,28 +362,28 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     /* istanbul ignore else */
     if (many) {
       // set sort (order by)
-      const sort = this.getSort(parsed, options.query);
+      const sort = this.getSort(parsed, options.query!);
       builder.orderBy(sort);
 
       // set take
-      const take = this.getTake(parsed, options.query);
+      const take = this.getTake(parsed, options.query!);
       /* istanbul ignore else */
-      if (isFinite(take)) {
-        builder.take(take);
+      if (isFinite(take!)) {
+        builder.take(take!);
       }
 
       // set skip
       const skip = this.getSkip(parsed, take);
       /* istanbul ignore else */
-      if (isFinite(skip)) {
-        builder.skip(skip);
+      if (isFinite(skip!)) {
+        builder.skip(skip!);
       }
     }
 
     // set cache
     /* istanbul ignore else */
-    if (options.query.cache && parsed.cache !== 0) {
-      builder.cache(options.query.cache);
+    if (options.query!.cache && parsed.cache !== 0) {
+      builder.cache(options.query!.cache);
     }
 
     return builder;
@@ -451,13 +454,13 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       this.throwNotFoundException(this.alias);
     }
 
-    return found;
+    return found!;
   }
 
   protected prepareEntityBeforeSave(
     dto: DeepPartial<T>,
     parsed: CrudRequest['parsed'],
-  ): T {
+  ): T | undefined {
     /* istanbul ignore if */
     if (!isObject(dto)) {
       return undefined;
@@ -512,7 +515,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return { columns, primaryColumns };
   }
 
-  protected getRelationMetadata(field: string, options: JoinOption): IAllowedRelation {
+  protected getRelationMetadata(
+    field: string,
+    options: JoinOption,
+  ): IAllowedRelation | null | undefined {
     try {
       let allowedRelation;
       let nested = false;
@@ -521,10 +527,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         allowedRelation = this.entityRelationsHash.get(field);
       } else {
         const fields = field.split('.');
-        let relationMetadata: EntityMetadata;
-        let name: string;
-        let path: string;
-        let parentPath: string;
+        let relationMetadata: EntityMetadata | null | undefined;
+        let name: string | undefined;
+        let path: string | undefined;
+        let parentPath: string | undefined;
 
         if (fields.length === 1) {
           const found = this.repo.metadata.relations.find(
@@ -562,7 +568,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
             },
             {
               relations: this.repo.metadata.relations,
-              relationMetadata: null,
+              relationMetadata: null as EntityMetadata | null,
             },
           );
 
@@ -634,7 +640,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     cond: QueryJoin,
     joinOptions: JoinOptions,
     builder: SelectQueryBuilder<T>,
-  ) {
+  ): boolean | undefined {
     const options = joinOptions[cond.field];
 
     if (!options) {
@@ -669,7 +675,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
 
     if (options.select !== false) {
       const columns = isArrayFull(cond.select)
-        ? cond.select.filter((column) =>
+        ? cond.select!.filter((column) =>
             allowedRelation.allowedColumns.some((allowed) => allowed === column),
           )
         : allowedRelation.allowedColumns;
@@ -677,7 +683,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       const select = [
         ...new Set([
           ...allowedRelation.primaryColumns,
-          ...(isArrayFull(options.persist) ? options.persist : []),
+          ...(isArrayFull(options.persist) ? options.persist! : []),
           ...columns,
         ]),
       ].map((col) => `${alias}.${col}`);
@@ -690,7 +696,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     cond: QueryFilter,
     i: any,
     builder: SelectQueryBuilder<T> | WhereExpressionBuilder,
-    customOperators: CustomOperators,
+    customOperators: CustomOperators | undefined,
   ) {
     const { str, params } = this.mapOperatorsToQuery(
       cond,
@@ -704,7 +710,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     cond: QueryFilter,
     i: any,
     builder: SelectQueryBuilder<T> | WhereExpressionBuilder,
-    customOperators: CustomOperators,
+    customOperators: CustomOperators | undefined,
   ) {
     const { str, params } = this.mapOperatorsToQuery(
       cond,
@@ -717,7 +723,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
   protected setSearchCondition(
     builder: SelectQueryBuilder<T>,
     search: SCondition,
-    customOperators: CustomOperators,
+    customOperators: CustomOperators | undefined,
     condition: SConditionKey = '$and',
   ) {
     /* istanbul ignore else */
@@ -731,7 +737,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
             builder,
             condition,
             new Brackets((qb: any) => {
-              search.$not.forEach((item: any) => {
+              search.$not!.forEach((item: any) => {
                 this.setSearchCondition(qb, item, customOperators, '$and');
               });
             }),
@@ -741,8 +747,8 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         // search: {$and: [...], ...}
         else if (isArrayFull(search.$and)) {
           // search: {$and: [{}]}
-          if (search.$and.length === 1) {
-            this.setSearchCondition(builder, search.$and[0], customOperators, condition);
+          if (search.$and!.length === 1) {
+            this.setSearchCondition(builder, search.$and![0], customOperators, condition);
           }
           // search: {$and: [{}, {}, ...]}
           else {
@@ -750,7 +756,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
               builder,
               condition,
               new Brackets((qb: any) => {
-                search.$and.forEach((item: any) => {
+                search.$and!.forEach((item: any) => {
                   this.setSearchCondition(qb, item, customOperators, '$and');
                 });
               }),
@@ -762,8 +768,13 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
           // search: {$or: [...]}
           if (keys.length === 1) {
             // search: {$or: [{}]}
-            if (search.$or.length === 1) {
-              this.setSearchCondition(builder, search.$or[0], customOperators, condition);
+            if (search.$or!.length === 1) {
+              this.setSearchCondition(
+                builder,
+                search.$or![0],
+                customOperators,
+                condition,
+              );
             }
             // search: {$or: [{}, {}, ...]}
             else {
@@ -771,7 +782,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
                 builder,
                 condition,
                 new Brackets((qb: any) => {
-                  search.$or.forEach((item: any) => {
+                  search.$or!.forEach((item: any) => {
                     this.setSearchCondition(qb, item, customOperators, '$or');
                   });
                 }),
@@ -799,10 +810,10 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
                       );
                     }
                   } else {
-                    if (search.$or.length === 1) {
+                    if (search.$or!.length === 1) {
                       this.setSearchCondition(
                         builder,
-                        search.$or[0],
+                        search.$or![0],
                         customOperators,
                         '$and',
                       );
@@ -811,7 +822,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
                         qb,
                         '$and',
                         new Brackets((qb2: any) => {
-                          search.$or.forEach((item: any) => {
+                          search.$or!.forEach((item: any) => {
                             this.setSearchCondition(qb2, item, customOperators, '$or');
                           });
                         }),
@@ -889,7 +900,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     condition: SConditionKey,
     field: string,
     value: any,
-    customOperators: CustomOperators,
+    customOperators: CustomOperators | undefined,
     operator: ComparisonOperator = '$eq',
   ) {
     const time = process.hrtime();
@@ -901,7 +912,12 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     const safeFieldName = field.replace(/./g, '_');
     const index = `${safeFieldName}${time[0]}${time[1]}`;
 
-    const args = [
+    const args: [
+      QueryFilter,
+      string,
+      SelectQueryBuilder<T>,
+      CustomOperators | undefined,
+    ] = [
       { field, operator: isNull(value) ? '$isnull' : operator, value },
       index,
       builder,
@@ -916,7 +932,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     condition: SConditionKey,
     field: string,
     object: any,
-    customOperators: CustomOperators,
+    customOperators: CustomOperators | undefined,
   ) {
     /* istanbul ignore else */
     if (isObject(object)) {
@@ -1057,7 +1073,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     const field = this.getFieldWithAlias(cond.field);
     const likeOperator =
       this.dbName === 'postgres' ? 'ILIKE' : /* istanbul ignore next */ 'LIKE';
-    let str: string;
+    let str!: string;
     // NOTE: may be overridden by specific operators
     let params: ObjectLiteral = { [param]: cond.value };
 
@@ -1245,7 +1261,7 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
    * Type of a column, given as `column` or as `relation.column`.
    * Returns `undefined` when the column or one of the relations is unknown.
    */
-  protected getColumnType(field: string): ColumnType {
+  protected getColumnType(field: string): ColumnType | undefined {
     const path = field.split('.');
     const propertyName = path.pop();
     let metadata = this.repo.metadata;
