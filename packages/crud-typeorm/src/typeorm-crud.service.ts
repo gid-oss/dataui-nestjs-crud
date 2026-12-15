@@ -53,7 +53,10 @@ interface IAllowedRelation {
   allowedColumns: string[];
 }
 
-export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
+export class TypeOrmCrudService<T extends ObjectLiteral> extends CrudService<
+  T,
+  DeepPartial<T>
+> {
   protected dbName: DataSourceOptions['type'];
   protected entityColumns: string[];
   protected entityPrimaryColumns: string[];

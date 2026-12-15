@@ -1,6 +1,6 @@
 import { ClassType } from '@dataui/crud-util';
 import { plainToClass } from 'class-transformer';
-import { MigrationInterface, Repository, QueryRunner } from 'typeorm';
+import { MigrationInterface, ObjectLiteral, Repository, QueryRunner } from 'typeorm';
 import { Company } from './companies';
 import { Project, UserProject } from './projects';
 import { Name, User } from './users';
@@ -9,7 +9,10 @@ import { UserProfile } from './users-profiles';
 import { Note } from './notes';
 
 export class Seeds1544303473346 implements MigrationInterface {
-  private save<T>(repo: Repository<T>, data: Partial<T>[]): Promise<T[]> {
+  private save<T extends ObjectLiteral>(
+    repo: Repository<T>,
+    data: Partial<T>[],
+  ): Promise<T[]> {
     return repo.save(
       data.map((partial: Partial<T>) =>
         plainToClass<any, any>(repo.target as ClassType<T>, partial, {
