@@ -15,7 +15,8 @@
     "clean": "yarn s clean",
     "test": "npx vitest run",
     "test:coverage": "yarn test:all --coverage",
-    "test:all": "yarn test:mysql && yarn test:postgres",
+    "test:all": "yarn test:mysql && yarn test:sqlite && yarn test:postgres",
+    "test:sqlite": "yarn db:prepare:typeorm:sqlite && TYPEORM_CONNECTION=better-sqlite3 yarn test",
     "test:postgres": "yarn db:prepare:typeorm && yarn test",
     "test:mysql": "yarn db:prepare:typeorm:mysql && TYPEORM_CONNECTION=mysql yarn test",
     "start:typeorm": "npx nodemon -w ./integration/crud-typeorm -e ts node_modules/ts-node/dist/bin.js integration/crud-typeorm/main.ts",
@@ -25,6 +26,7 @@
     "db:seeds:typeorm": "yarn db:cli:typeorm migration:run",
     "db:prepare:typeorm": "yarn db:drop:typeorm -d postgres.datasource && yarn db:sync:typeorm -d postgres.datasource && yarn db:seeds:typeorm -d postgres.datasource",
     "db:prepare:typeorm:mysql": "yarn db:drop:typeorm -d mysql.datasource && yarn db:sync:typeorm -d mysql.datasource && yarn db:seeds:typeorm -d mysql.datasource",
+    "db:prepare:typeorm:sqlite": "yarn db:drop:typeorm -d sqlite.datasource && yarn db:sync:typeorm -d sqlite.datasource && yarn db:seeds:typeorm -d sqlite.datasource",
     "format": "npx pretty-quick --pattern \"packages/**/!(*.d).ts\"",
     "lint": "npx tslint 'packages/**/*.ts'",
     "cm": "npx git-cz",
@@ -105,7 +107,9 @@
     "ansi-regex": "5.0.1",
     "trim-newlines": "3.0.1"
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "better-sqlite3": "12.11.1"
+  },
   "author": {
     "name": "Michael Yali",
     "email": "mihon4ik@gmail.com"
