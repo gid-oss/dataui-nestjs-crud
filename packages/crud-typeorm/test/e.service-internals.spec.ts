@@ -135,7 +135,7 @@ describe('#crud-typeorm', () => {
     });
 
     describe('#mapOperatorsToQuery', () => {
-      const like = isMysql ? 'LIKE' : 'ILIKE';
+      const like = withCache.type === 'postgres' ? 'ILIKE' : 'LIKE';
       const map = (operator: string, value?: any, customOperators?: any) =>
         service.mapOperatorsToQuery(
           { field: 'name', operator, value },
