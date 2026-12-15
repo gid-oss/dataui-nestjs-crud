@@ -69,8 +69,13 @@ export class RequestQueryParser implements ParsedRequestParams {
   private _paramNames: string[];
   private _paramsOptions: ParamsOptions;
 
+  // Conditions are separated by `delimStr`, which also separates the values of
+  // `in`, `between` and the like: only split where a new `on` key starts.
   private _joinConditionParseOptions: IParseOptions = {
-    delimiter: this._options.delimStr,
+    delimiter: new RegExp(
+      this._options.delimStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+        '(?=on(?:\\[\\d*\\])?=)',
+    ),
   };
 
   private get _options(): RequestQueryBuilderOptions {
@@ -435,8 +440,10 @@ export class RequestQueryParser implements ParsedRequestParams {
   private joinParser(data: string): QueryJoin {
     const param = data.split(this._options.delim);
     const field = param[0];
-    const selectString = param[1];
-    const conditions = param.slice(2).join(this._options.delim);
+    // the fields can be left out: `relation||on[0]=...`
+    const hasSelect = !/^on(?:\[\d*\])?=/.test(param[1]);
+    const selectString = hasSelect ? param[1] : undefined;
+    const conditions = param.slice(hasSelect ? 2 : 1).join(this._options.delim);
 
     const join: QueryJoin = {
       field,

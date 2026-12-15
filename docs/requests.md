@@ -236,12 +236,20 @@ _Examples:_
 
 Suppose you want to retrieve `Posts` along with their associated `Author` data, but you only want to include `Authors` where the `isActive` field is `true` and the `profilePicture` field is `null` (meaning the author doesn't have a profile picture set). You can achieve this with the following query string:
 
-> ?join[]=**author**||**fullName**,**email**||on[0]=**author.isActive**||**\$eq**||**true**&on[1]=**author.profilePicture**||**\$isnull**
+> ?join[]=**author**||**fullName**,**email**||on[0]=**author.isActive**||**\$eq**||**true**,on[1]=**author.profilePicture**||**\$isnull**
 
 This query will join the `Post` entity with its related `Author` entity, but it will only include `Author` objects where:
 
 - The `isActive` field is set to `true`.
 - The `profilePicture` field is `null`.
+
+Conditions that take several values, such as `$in` or `$between`, separate them with a comma as well:
+
+> ?join[]=**author**||**fullName**||on[0]=**author.id**||**\$in**||**1**,**2**,**3**,on[1]=**author.createdAt**||**\$between**||**2023-01-01**,**2023-12-31**
+
+The list of fields can be left out, the conditions then follow the relation:
+
+> ?join[]=**author**||on[0]=**author.isActive**||**\$eq**||**true**
 
 **_Notice:_** The fields of the conditions must be columns of the resource, of the joined relation or of a relation joined before it. Any other field, or conditions that are not written as `on[0]=...`, `on[1]=...`, are answered with status `400`.
 
