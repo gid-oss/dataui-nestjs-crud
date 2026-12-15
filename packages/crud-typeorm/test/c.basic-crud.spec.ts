@@ -305,7 +305,7 @@ describe('#crud-typeorm', () => {
             id: 1,
           },
         });
-        expect(data.id).toBe(1);
+        expect(data!.id).toBe(1);
       });
     });
 
@@ -314,7 +314,7 @@ describe('#crud-typeorm', () => {
         const data = await service.findOneBy({
           id: 1,
         });
-        expect(data.id).toBe(1);
+        expect(data!.id).toBe(1);
       });
     });
 

@@ -66,9 +66,9 @@ export abstract class CrudService<T, DTO = T> {
    */
   decidePagination(parsed: ParsedRequestParams, options: CrudRequestOptions): boolean {
     return (
-      options.query.alwaysPaginate ||
+      options.query!.alwaysPaginate ||
       ((Number.isFinite(parsed.page) || Number.isFinite(parsed.offset)) &&
-        /* istanbul ignore next */ !!this.getTake(parsed, options.query))
+        /* istanbul ignore next */ !!this.getTake(parsed, options.query!))
     );
   }
 
@@ -93,15 +93,12 @@ export abstract class CrudService<T, DTO = T> {
    * @param query
    * @param take
    */
-  getSkip(query: ParsedRequestParams, take: number): number | null {
-    if (query.page > 0 && take) {
-      return take * (query.page - 1);
-    }
-    if (query.offset > 0) {
-      return query.offset;
-    }
-
-    return null;
+  getSkip(query: ParsedRequestParams, take: number | null): number | null {
+    return query.page && take
+      ? take * (query.page - 1)
+      : query.offset
+      ? query.offset
+      : null;
   }
 
   /**
@@ -110,9 +107,9 @@ export abstract class CrudService<T, DTO = T> {
    */
   getPrimaryParams(options: CrudRequestOptions): string[] {
     const params = objKeys(options.params).filter(
-      (n) => options.params[n] && options.params[n].primary,
+      (n) => options.params![n] && options.params![n].primary,
     );
 
-    return params.map((p) => options.params[p].field);
+    return params.map((p) => options.params![p].field!);
   }
 }

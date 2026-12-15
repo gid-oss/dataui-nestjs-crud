@@ -54,6 +54,6 @@ export class UsersController implements CrudController<User> {
 
   @Override('getManyBase')
   getAll(@ParsedRequest() req: CrudRequest) {
-    return this.base.getManyBase(req);
+    return this.base.getManyBase!(req);
   }
 }

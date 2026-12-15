@@ -21,7 +21,7 @@ export const withCache: DataSourceOptions = {
   database: 'nestjsx_crud',
   synchronize: false,
   logging: !isNil(process.env.TYPEORM_LOGGING)
-    ? !!parseInt(process.env.TYPEORM_LOGGING, 10)
+    ? !!parseInt(process.env.TYPEORM_LOGGING!, 10)
     : true,
   cache: {
     type: 'redis',

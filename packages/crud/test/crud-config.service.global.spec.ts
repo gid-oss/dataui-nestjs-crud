@@ -104,8 +104,8 @@ describe('#crud', () => {
     it('should use global config', async () => {
       const res = await request(server).get('/test');
       expect(res.status).toBe(200);
-      expect(res.body.req.options.query).toMatchObject(conf.query);
-      expect(res.body.req.options.params).toMatchObject(conf.params);
+      expect(res.body.req.options.query).toMatchObject(conf.query!);
+      expect(res.body.req.options.params).toMatchObject(conf.params!);
       expect(res.body.req.options.routes.updateOneBase.allowParamsOverride).toBe(true);
       expect(res.body.req.options.routes.replaceOneBase.allowParamsOverride).toBe(true);
     });

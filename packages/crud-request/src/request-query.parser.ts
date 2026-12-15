@@ -48,26 +48,27 @@ import { IParseOptions, parse } from 'qs';
 export class RequestQueryParser implements ParsedRequestParams {
   public fields: QueryFields = [];
   public paramsFilter: QueryFilter[] = [];
-  public authPersist: ObjectLiteral = undefined;
+  public authPersist: ObjectLiteral = undefined as unknown as ObjectLiteral;
 
-  public classTransformOptions: ClassTransformOptions = undefined;
+  public classTransformOptions: ClassTransformOptions =
+    undefined as unknown as ClassTransformOptions;
 
-  public search: SCondition;
+  public search!: SCondition;
   public filter: QueryFilter[] = [];
   public or: QueryFilter[] = [];
   public join: QueryJoin[] = [];
   public sort: QuerySort[] = [];
-  public limit: number;
-  public offset: number;
-  public page: number;
-  public cache: number;
-  public includeDeleted: number;
+  public limit!: number;
+  public offset!: number;
+  public page!: number;
+  public cache!: number;
+  public includeDeleted!: number;
   public extra?: QueryExtra;
 
   private _params: any;
   private _query: any;
-  private _paramNames: string[];
-  private _paramsOptions: ParamsOptions;
+  private _paramNames!: string[];
+  private _paramsOptions!: ParamsOptions;
 
   // Conditions are separated by `delimStr`, which also separates the values of
   // `in`, `between` and the like: only split where a new `on` key starts.
@@ -167,7 +168,7 @@ export class RequestQueryParser implements ParsedRequestParams {
         this._paramsOptions = options;
         this.paramsFilter = paramNames
           .map((name) => this.paramParser(name))
-          .filter((filter) => filter);
+          .filter((filter) => filter) as QueryFilter[];
       }
     }
 
@@ -210,7 +211,7 @@ export class RequestQueryParser implements ParsedRequestParams {
    * @private
    */
   private foldIndexedParams(query: ObjectLiteral): ObjectLiteral {
-    const { extra, ...paramNamesMap } = this._options.paramNamesMap;
+    const { extra, ...paramNamesMap } = this._options.paramNamesMap!;
     const known: string[] = [].concat(
       ...objKeys(paramNamesMap).map((k) => paramNamesMap[k]),
     );
@@ -233,7 +234,7 @@ export class RequestQueryParser implements ParsedRequestParams {
         result[name] = query[name];
         continue;
       }
-      const [, param, position] = indexed.exec(name);
+      const [, param, position] = indexed.exec(name)!;
       // `[]` has no position: it goes after the indexed values, in the order received
       const index = position === '' ? Number.MAX_SAFE_INTEGER : parseInt(position, 10);
       folded[param] = [
@@ -254,17 +255,17 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private getParamNames(
-    type: keyof RequestQueryBuilderOptions['paramNamesMap'],
+    type: keyof NonNullable<RequestQueryBuilderOptions['paramNamesMap']>,
   ): string[] {
     return this._paramNames.filter((p) => {
-      const name = this._options.paramNamesMap[type];
+      const name = this._options.paramNamesMap![type];
       return isString(name) ? name === p : (name as string[]).some((m) => m === p);
     });
   }
 
-  private getParamValues(value: string | string[], parser: Function): string[] {
+  private getParamValues<T>(value: string | string[], parser: (data: string) => T): T[] {
     if (isStringFull(value)) {
-      return [parser.call(this, value)];
+      return [parser.call(this, value as string)];
     }
 
     if (isArrayFull(value)) {
@@ -274,14 +275,14 @@ export class RequestQueryParser implements ParsedRequestParams {
     return [];
   }
 
-  private parseQueryParam(
-    type: keyof RequestQueryBuilderOptions['paramNamesMap'],
-    parser: Function,
-  ) {
+  private parseQueryParam<T>(
+    type: keyof NonNullable<RequestQueryBuilderOptions['paramNamesMap']>,
+    parser: (data: string) => T,
+  ): T[] {
     const param = this.getParamNames(type);
 
     if (isArrayFull(param)) {
-      return param.reduce(
+      return param.reduce<T[]>(
         (a, name) => [...a, ...this.getParamValues(this._query[name], parser)],
         [],
       );
@@ -291,13 +292,13 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private parseExtraFromQueryParam(): QueryExtra {
-    const params = Array.isArray(this._options.paramNamesMap.extra)
-      ? this._options.paramNamesMap.extra
-      : [this._options.paramNamesMap.extra];
+    const params = Array.isArray(this._options.paramNamesMap!.extra)
+      ? this._options.paramNamesMap!.extra
+      : [this._options.paramNamesMap!.extra!];
     const extraKeys = Object.keys(this._query || {})
       .filter((k) => params.find((p) => k?.startsWith(p)))
       .reduce((o, k) => {
-        const prefix = params.find((p) => k.startsWith(p));
+        const prefix = params.find((p) => k.startsWith(p))!;
         const key = k.slice(prefix.length);
         this.parseDotChainToObject(this._query[k], key, o);
         return o;
@@ -316,7 +317,7 @@ export class RequestQueryParser implements ParsedRequestParams {
   private parseDotChainToObject(data: any, key: string, result = {}): QueryExtra {
     if (key.includes('.')) {
       const keys = key.split('.');
-      const firstKey = keys.shift();
+      const firstKey = keys.shift()!;
       // keep the object built by a previous key sharing the same parent
       const hasOwnObject =
         Object.prototype.hasOwnProperty.call(result, firstKey) &&
@@ -365,10 +366,10 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private fieldsParser(data: string): QueryFields {
-    return data.split(this._options.delimStr);
+    return data.split(this._options.delimStr!);
   }
 
-  private parseSearchQueryParam(d: any): SCondition {
+  private parseSearchQueryParam(d: any): SCondition | undefined {
     try {
       if (isNil(d)) {
         return undefined;
@@ -404,13 +405,13 @@ export class RequestQueryParser implements ParsedRequestParams {
       '$intersectsArr',
     ].concat(Object.keys(customOperators).filter((op) => customOperators[op].isArray));
     const isEmptyValue = ['isnull', 'notnull', '$isnull', '$notnull'];
-    const param = data.split(this._options.delim);
+    const param = data.split(this._options.delim!);
     const field = param[0];
     const operator = param[1] as ComparisonOperator;
     let value = param[2] || '';
 
     if (isArrayValue.some((name) => name === operator)) {
-      value = value.split(this._options.delimStr) as any;
+      value = value.split(this._options.delimStr!) as any;
     }
 
     value = this.parseValues(value);
@@ -438,7 +439,7 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private joinParser(data: string): QueryJoin {
-    const param = data.split(this._options.delim);
+    const param = data.split(this._options.delim!);
     const field = param[0];
     // the fields can be left out: `relation||on[0]=...`
     const hasSelect = !/^on(?:\[\d*\])?=/.test(param[1]);
@@ -447,7 +448,7 @@ export class RequestQueryParser implements ParsedRequestParams {
 
     const join: QueryJoin = {
       field,
-      select: selectString ? selectString.split(this._options.delimStr) : undefined,
+      select: selectString ? selectString.split(this._options.delimStr!) : undefined,
       on: isStringFull(conditions) ? this.parseJoinConditions(conditions) : undefined,
     };
 
@@ -457,7 +458,7 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private sortParser(data: string): QuerySort {
-    const param = data.split(this._options.delimStr);
+    const param = data.split(this._options.delimStr!);
     const sort: QuerySort = {
       field: param[0],
       order: param[1] as any,
@@ -482,7 +483,7 @@ export class RequestQueryParser implements ParsedRequestParams {
     return val;
   }
 
-  private paramParser(name: string): QueryFilter {
+  private paramParser(name: string): QueryFilter | undefined {
     validateParamOption(this._paramsOptions, name);
     const option = this._paramsOptions[name];
 
@@ -504,6 +505,6 @@ export class RequestQueryParser implements ParsedRequestParams {
         break;
     }
 
-    return { field: option.field, operator: '$eq', value };
+    return { field: option.field!, operator: '$eq', value };
   }
 }

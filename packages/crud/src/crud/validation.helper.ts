@@ -11,7 +11,7 @@ const validator = safeRequire('class-validator', () => require('class-validator'
 const transformer = safeRequire('class-transformer', () => require('class-transformer'));
 
 class BulkDto<T> implements CreateManyDto<T> {
-  bulk: T[];
+  bulk!: T[];
 }
 
 export class Validation {
@@ -25,7 +25,7 @@ export class Validation {
   static getValidationPipe(
     options: CrudOptions,
     group?: CrudValidationGroups,
-  ): ValidationPipe {
+  ): ValidationPipe | undefined {
     return validator && !isFalse(options.validation)
       ? new ValidationPipe({
           ...(options.validation || {}),
@@ -54,10 +54,10 @@ export class Validation {
     if (validator && transformer && !isFalse(options.validation)) {
       const { IsArray, ArrayNotEmpty, ValidateNested } = validator;
       const { Type } = transformer;
-      const hasDto = !isNil(options.dto.create);
+      const hasDto = !isNil(options.dto!.create);
       const groups = !hasDto ? [CrudValidationGroups.CREATE] : undefined;
       const always = hasDto ? true : undefined;
-      const Model = hasDto ? options.dto.create : options.model.type;
+      const Model = hasDto ? options.dto!.create : options.model.type;
 
       // tslint:disable-next-line:max-classes-per-file
       class BulkDtoImpl implements CreateManyDto<T> {
@@ -66,7 +66,7 @@ export class Validation {
         @ArrayNotEmpty({ groups, always })
         @ValidateNested({ each: true, groups, always })
         @Type(() => Model)
-        bulk: T[];
+        bulk!: T[];
       }
 
       Object.defineProperty(BulkDtoImpl, 'name', {

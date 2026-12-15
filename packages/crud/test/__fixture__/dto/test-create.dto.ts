@@ -9,14 +9,14 @@ import {
 
 export class TestCreateDto {
   @IsString()
-  firstName: string;
+  firstName!: string;
 
   @IsString()
-  lastName: string;
+  lastName!: string;
 
   @IsEmail({ require_tld: false })
-  email: string;
+  email!: string;
 
   @IsNumber()
-  age: number;
+  age!: number;
 }
