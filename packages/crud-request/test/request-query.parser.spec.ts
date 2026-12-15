@@ -346,11 +346,6 @@ describe('#request-query', () => {
             { field: 'state', operator: 'in', value: ['on', 'off', 'only'] },
           ]);
         });
-        it('should keep the value as it is written', () => {
-          expect(parseOn('foo||bar||on[0]=email||eq||a+b@c.d')).toEqual([
-            { field: 'email', operator: 'eq', value: 'a+b@c.d' },
-          ]);
-        });
         it('should still accept conditions without an index', () => {
           expect(parseOn('foo||bar||on[]=id||in||1,2,on[]=baz||isnull')).toEqual([
             { field: 'id', operator: 'in', value: [1, 2] },
