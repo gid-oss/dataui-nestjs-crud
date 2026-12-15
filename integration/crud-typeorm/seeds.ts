@@ -147,11 +147,11 @@ export class Seeds1544303473346 implements MigrationInterface {
 
     // notes
     await this.save(notesRepo, [
-      { revisionId: 1 },
-      { revisionId: 1 },
-      { revisionId: 2 },
-      { revisionId: 2 },
-      { revisionId: 3 },
+      { revisionId: 1, tags: ['red', 'green'] },
+      { revisionId: 1, tags: ['red'] },
+      { revisionId: 2, tags: ['green', 'blue'] },
+      { revisionId: 2, tags: ['blue', 'red', 'green'] },
+      { revisionId: 3, tags: [] },
       { revisionId: 3 },
     ]);
   }

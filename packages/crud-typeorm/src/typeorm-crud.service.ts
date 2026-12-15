@@ -43,6 +43,19 @@ import {
   WhereExpressionBuilder,
 } from 'typeorm';
 
+const POSTGRES_FAMILY = ['postgres', 'aurora-postgres', 'cockroachdb'];
+const MYSQL_FAMILY = ['mysql', 'mariadb', 'aurora-mysql'];
+const SQLITE_FAMILY = [
+  'sqlite',
+  'better-sqlite3',
+  'sqljs',
+  'capacitor',
+  'cordova',
+  'expo',
+  'nativescript',
+  'react-native',
+];
+
 interface IAllowedRelation {
   alias?: string;
   nested: boolean;
@@ -1179,14 +1192,18 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
         break;
 
       case '$contArr':
+      case '$intersectsArr': {
         this.checkFilterIsArray(cond);
-        str = `${field} @> ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
+        if (this.getColumnType(cond.field) === 'simple-array') {
+          ({ str, params } = this.mapSimpleArrayOperator(cond, field, param));
+          break;
+        }
+        this.checkArrayOperatorIsSupported(cond);
+        const arrayOperator = cond.operator === '$contArr' ? '@>' : '&&';
+        const cast = this.getArrayTypeCast(cond.field);
+        str = `${field} ${arrayOperator} ARRAY[:...${param}]${cast}`;
         break;
-
-      case '$intersectsArr':
-        this.checkFilterIsArray(cond);
-        str = `${field} && ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
-        break;
+      }
 
       /* istanbul ignore next */
       default:
@@ -1222,6 +1239,49 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     ) {
       this.throwBadRequestException(`Invalid column '${cond.field}' value`);
     }
+  }
+
+  /**
+   * On a native array column, `$contArr` and `$intersectsArr` rely on the array
+   * operators of PostgreSQL.
+   */
+  protected checkArrayOperatorIsSupported(cond: QueryFilter) {
+    if (!POSTGRES_FAMILY.includes(this.dbName)) {
+      this.throwBadRequestException(
+        `Operator '${cond.operator}' is not supported by ${this.dbName}`,
+      );
+    }
+  }
+
+  /**
+   * `$contArr` and `$intersectsArr` on a `simple-array` column, which TypeORM stores
+   * as text with comma separated values: looks for `,value,` inside `,column,`.
+   * `$contArr` needs every value, `$intersectsArr` at least one.
+   */
+  protected mapSimpleArrayOperator(
+    cond: QueryFilter,
+    field: string,
+    param: string,
+  ): { str: string; params: ObjectLiteral } {
+    const isMysql = MYSQL_FAMILY.includes(this.dbName);
+    const isSqlite = SQLITE_FAMILY.includes(this.dbName);
+    if (!isMysql && !isSqlite) {
+      this.checkArrayOperatorIsSupported(cond);
+    }
+
+    const text = isMysql ? `CONCAT(',', ${field}, ',')` : `(',' || ${field} || ',')`;
+    const params: ObjectLiteral = {};
+    const conditions = cond.value.map((value: unknown, i: number) => {
+      params[`${param}${i}`] = `,${value},`;
+      return isSqlite
+        ? `instr(${text}, :${param}${i}) > 0`
+        : `POSITION(:${param}${i} IN ${text}) > 0`;
+    });
+
+    return {
+      str: `(${conditions.join(cond.operator === '$contArr' ? ' AND ' : ' OR ')})`,
+      params,
+    };
   }
 
   protected checkSqlInjection(field: string): string {

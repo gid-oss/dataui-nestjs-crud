@@ -126,6 +126,10 @@ So the amount of combinations is really huge.
 - **`$exclL`** (`NOT LIKE|ILIKE %val%`, not contains)
 - **`$inL`** (`LOWER(field) IN`, in range, **_accepts multiple values_**)
 - **`$notinL`** (`LOWER(field) NOT IN`, not in range, **_accepts multiple values_**)
+- **`$contArr`** (array column contains all the values, **_accepts multiple values_**)
+- **`$intersectsArr`** (array column contains at least one of the values, **_accepts multiple values_**)
+
+**_Notice:_** `$contArr` and `$intersectsArr` work on a native array column with PostgreSQL (`@>`, `&&`), and on a `simple-array` column with PostgreSQL, MySQL, MariaDB and SQLite. Any other combination is answered with a `400`. On a `simple-array` column the values are compared as text and no index is used.
 
 ### filter
 

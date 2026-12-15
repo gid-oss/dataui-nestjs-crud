@@ -18,6 +18,7 @@ import { HttpExceptionFilter } from '../../../integration/shared/https-exception
 import { ProjectsService } from './__fixture__/projects.service';
 
 const isMysql = withCache.type === 'mysql';
+const isPostgres = withCache.type === 'postgres';
 
 // These tests only read from the database.
 // tslint:disable:max-classes-per-file no-shadowed-variable
@@ -135,7 +136,7 @@ describe('#crud-typeorm', () => {
     });
 
     describe('#mapOperatorsToQuery', () => {
-      const like = isMysql ? 'LIKE' : 'ILIKE';
+      const like = withCache.type === 'postgres' ? 'ILIKE' : 'LIKE';
       const map = (operator: string, value?: any, customOperators?: any) =>
         service.mapOperatorsToQuery(
           { field: 'name', operator, value },
@@ -198,6 +199,14 @@ describe('#crud-typeorm', () => {
         ['$notin', (f: string) => `${f} NOT IN (:...p)`],
         ['$inL', (f: string) => `LOWER(${f}) IN (:...p)`],
         ['$notinL', (f: string) => `LOWER(${f}) NOT IN (:...p)`],
+      ])('should map %s', (operator, expected: (f: string) => string) => {
+        expect(map(operator, ['a', 'b'])).toEqual({
+          str: expected(field('name')),
+          params: { p: ['a', 'b'] },
+        });
+      });
+
+      it.runIf(isPostgres).each([
         ['$contArr', (f: string) => `${f} @> ARRAY[:...p]::varchar[]`],
         ['$intersectsArr', (f: string) => `${f} && ARRAY[:...p]::varchar[]`],
       ])('should map %s', (operator, expected: (f: string) => string) => {
@@ -206,6 +215,16 @@ describe('#crud-typeorm', () => {
           params: { p: ['a', 'b'] },
         });
       });
+
+      it.skipIf(isPostgres).each(['$contArr', '$intersectsArr'])(
+        'should refuse %s on a database without array operators',
+        (operator) => {
+          expect(() => map(operator, ['a', 'b'])).toThrowError(BadRequestException);
+          expect(() => map(operator, ['a', 'b'])).toThrowError(
+            `Operator '${operator}' is not supported by ${withCache.type}`,
+          );
+        },
+      );
 
       it.each(['$in', '$notin', '$inL', '$notinL', '$contArr', '$intersectsArr'])(
         'should throw when the value of %s is not a full array',
@@ -326,7 +345,7 @@ describe('#crud-typeorm', () => {
       });
     });
 
-    describe('#array operators', () => {
+    describe.runIf(isPostgres)('#array operators', () => {
       const map = (name: string, operator: string) =>
         service.mapOperatorsToQuery({ field: name, operator, value: ['a'] }, 'p').str;
 
@@ -366,6 +385,41 @@ describe('#crud-typeorm', () => {
           query: { join: { company: {} } },
         });
         expect(builder.getSql()).toContain('::varchar[]');
+      });
+    });
+
+    describe('#mapSimpleArrayOperator', () => {
+      const dbName = withCache.type;
+      const map = (type: string, operator: string) => {
+        service.dbName = type;
+        return service.mapSimpleArrayOperator(
+          { field: 'tags', operator, value: ['a', 'b'] },
+          'tags',
+          'p',
+        );
+      };
+
+      afterEach(() => {
+        service.dbName = dbName;
+      });
+
+      it.each([
+        ['postgres', "POSITION(:p0 IN (',' || tags || ',')) > 0"],
+        ['mysql', "POSITION(:p0 IN CONCAT(',', tags, ',')) > 0"],
+        ['better-sqlite3', "instr((',' || tags || ','), :p0) > 0"],
+      ])('should look for each value on %s', (type, first) => {
+        const second = first.replace(':p0', ':p1');
+        expect(map(type, '$contArr')).toEqual({
+          str: `(${first} AND ${second})`,
+          params: { p0: ',a,', p1: ',b,' },
+        });
+        expect(map(type, '$intersectsArr').str).toBe(`(${first} OR ${second})`);
+      });
+
+      it('should refuse a database it has no syntax for', () => {
+        expect(() => map('mssql', '$contArr')).toThrowError(
+          `Operator '$contArr' is not supported by mssql`,
+        );
       });
     });
 

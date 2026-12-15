@@ -1,3 +1,5 @@
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { DataSourceOptions } from 'typeorm';
 import { isNil } from '@dataui/crud-util';
 import { Company } from './companies/company.entity';
@@ -12,13 +14,23 @@ import { User } from './users/user.entity';
 
 const type = (process.env.TYPEORM_CONNECTION as any) || 'postgres';
 
+// SQLite is a file: no server, and the CLI and the specs must open the same one
+export const sqliteFile = join(tmpdir(), 'nestjsx_crud.sqlite');
+
+const connection =
+  type === 'better-sqlite3'
+    ? { database: sqliteFile }
+    : {
+        host: '127.0.0.1',
+        port: type === 'postgres' ? 5455 : 3316,
+        username: type === 'mysql' ? 'nestjsx_crud' : 'root',
+        password: type === 'mysql' ? 'nestjsx_crud' : 'root',
+        database: 'nestjsx_crud',
+      };
+
 export const withCache: DataSourceOptions = {
   type,
-  host: '127.0.0.1',
-  port: type === 'postgres' ? 5455 : 3316,
-  username: type === 'mysql' ? 'nestjsx_crud' : 'root',
-  password: type === 'mysql' ? 'nestjsx_crud' : 'root',
-  database: 'nestjsx_crud',
+  ...connection,
   synchronize: false,
   logging: !isNil(process.env.TYPEORM_LOGGING)
     ? !!parseInt(process.env.TYPEORM_LOGGING, 10)
