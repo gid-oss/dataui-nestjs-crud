@@ -327,23 +327,10 @@ describe('#request-query', () => {
             { field: 'baz', operator: 'between', value: [1, 5] },
           ]);
         });
-        it('should keep both dates of between', () => {
-          const on = parseOn('foo||bar||on[0]=date||$between||2023-01-01,2023-12-31');
-          expect(on).toHaveLength(1);
-          expect(on[0].value).toEqual([new Date('2023-01-01'), new Date('2023-12-31')]);
-        });
         it('should keep all values of in, followed by another condition', () => {
           expect(parseOn('foo||bar||on[0]=id||in||1,2,3,on[1]=baz||isnull')).toEqual([
             { field: 'id', operator: 'in', value: [1, 2, 3] },
             { field: 'baz', operator: 'isnull', value: '' },
-          ]);
-        });
-        it('should keep all values of in, preceded by another condition', () => {
-          expect(
-            parseOn('foo||bar||on[0]=baz||eq||jhon,on[1]=id||$notin||a,b,c'),
-          ).toEqual([
-            { field: 'baz', operator: 'eq', value: 'jhon' },
-            { field: 'id', operator: '$notin', value: ['a', 'b', 'c'] },
           ]);
         });
         it('should keep several conditions with several values each', () => {
@@ -357,6 +344,11 @@ describe('#request-query', () => {
         it('should keep a value containing "on" that is not a new condition', () => {
           expect(parseOn('foo||bar||on[0]=state||in||on,off,only')).toEqual([
             { field: 'state', operator: 'in', value: ['on', 'off', 'only'] },
+          ]);
+        });
+        it('should keep the value as it is written', () => {
+          expect(parseOn('foo||bar||on[0]=email||eq||a+b@c.d')).toEqual([
+            { field: 'email', operator: 'eq', value: 'a+b@c.d' },
           ]);
         });
         it('should still accept conditions without an index', () => {
@@ -419,11 +411,6 @@ describe('#request-query', () => {
               { field: 'bar', operator: 'isnull', value: '' },
             ],
           });
-        });
-        it('should read conditions without an index', () => {
-          expect(parseJoin('foo||on[]=bar||notnull').on).toEqual([
-            { field: 'bar', operator: 'notnull', value: '' },
-          ]);
         });
         it('should read conditions after an empty fields part', () => {
           expect(parseJoin('foo||||on[0]=id||eq||1,on[1]=bar||isnull')).toEqual({

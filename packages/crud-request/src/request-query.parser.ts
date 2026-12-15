@@ -42,7 +42,6 @@ import {
   SConditionAND,
   SFields,
 } from './types';
-import { IParseOptions, parse } from 'qs';
 
 // tslint:disable:variable-name ban-types
 export class RequestQueryParser implements ParsedRequestParams {
@@ -68,15 +67,6 @@ export class RequestQueryParser implements ParsedRequestParams {
   private _query: any;
   private _paramNames: string[];
   private _paramsOptions: ParamsOptions;
-
-  // Conditions are separated by `delimStr`, which also separates the values of
-  // `in`, `between` and the like: only split where a new `on` key starts.
-  private _joinConditionParseOptions: IParseOptions = {
-    delimiter: new RegExp(
-      this._options.delimStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
-        '(?=on(?:\\[\\d*\\])?=)',
-    ),
-  };
 
   private get _options(): RequestQueryBuilderOptions {
     return RequestQueryBuilder.getOptions();
@@ -426,22 +416,20 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private parseJoinConditions(conditionsString: string): QueryFilter[] {
-    const conditions = parse(conditionsString, this._joinConditionParseOptions)[
-      'on'
-    ] as string[];
-
-    if (!isArrayStrings(conditions)) {
-      throw new RequestQueryException('Invalid join on. Array of conditions expected');
-    }
-
-    return conditions.map((cond: string) => this.conditionParser('filter', {}, cond));
+    // `delimStr` also separates the values of `in`, `between` and the like:
+    // a new condition only starts at `on[`
+    return conditionsString
+      .split(this._options.delimStr + 'on[')
+      .map((cond) =>
+        this.conditionParser('filter', {}, cond.slice(cond.indexOf('=') + 1)),
+      );
   }
 
   private joinParser(data: string): QueryJoin {
     const param = data.split(this._options.delim);
     const field = param[0];
     // the fields can be left out: `relation||on[0]=...`
-    const hasSelect = !/^on(?:\[\d*\])?=/.test(param[1]);
+    const hasSelect = !param[1]?.startsWith('on[');
     const selectString = hasSelect ? param[1] : undefined;
     const conditions = param.slice(hasSelect ? 2 : 1).join(this._options.delim);
 

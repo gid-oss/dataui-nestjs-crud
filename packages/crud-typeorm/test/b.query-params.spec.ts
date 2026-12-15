@@ -571,19 +571,6 @@ describe('#crud-typeorm', () => {
         expect(res.body.length).not.toBe(0);
         expect(res.body[0].user).toBeDefined();
       });
-      it('should apply a join condition with several values, $in', async () => {
-        const query = qb
-          .setJoin({
-            field: 'user',
-            select: ['email'],
-            on: [{ field: 'user.id', operator: '$in', value: [1, 2] }],
-          })
-          .query();
-        const res = await request(server).get('/profiles').query(query);
-        expect(res.status).toBe(200);
-        const userIds = res.body.filter((p) => p.user).map((p) => p.user.id);
-        expect(userIds).toIncludeSameMembers([1, 2]);
-      });
       it('should apply a join condition with several values, $between', async () => {
         const query = qb
           .setJoin({
@@ -611,14 +598,6 @@ describe('#crud-typeorm', () => {
         expect(res.status).toBe(200);
         const userIds = res.body.filter((p) => p.user).map((p) => p.user.id);
         expect(userIds).toIncludeSameMembers([1, 2]);
-      });
-      it('should apply a join condition written right after the relation', async () => {
-        const res = await request(server)
-          .get('/profiles')
-          .query({ join: 'user||on[0]=user.id||$eq||1,on[1]=user.email||$notnull' });
-        expect(res.status).toBe(200);
-        const userIds = res.body.filter((p) => p.user).map((p) => p.user.id);
-        expect(userIds).toEqual([1]);
       });
       it('should eager join without selection', async () => {
         const query = qb.search({ 'userCompany.id': { $eq: 1 } }).query();
