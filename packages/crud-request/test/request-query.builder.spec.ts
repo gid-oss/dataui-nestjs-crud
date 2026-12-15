@@ -225,6 +225,23 @@ describe('#request-query', () => {
         const expected = ['baz||a,b,c||on[0]=bar||eq||100,on[1]=foo||isnull'];
         expect(qb.queryObject.join).toIncludeSameMembers(expected);
       });
+      it('should keep an empty fields part before conditions without select', () => {
+        qb.setJoin([
+          {
+            field: 'baz',
+            on: [
+              { field: 'bar', operator: 'eq', value: 100 },
+              { field: 'foo', operator: 'isnull' },
+            ],
+          },
+        ]);
+        const expected = ['baz||||on[0]=bar||eq||100,on[1]=foo||isnull'];
+        expect(qb.queryObject.join).toIncludeSameMembers(expected);
+      });
+      it('should not add a fields part without select and conditions', () => {
+        qb.setJoin([{ field: 'baz' }]);
+        expect(qb.queryObject.join).toIncludeSameMembers(['baz']);
+      });
     });
 
     describe('#sortBy', () => {
