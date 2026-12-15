@@ -198,6 +198,14 @@ describe('#crud-typeorm', () => {
         ['$notin', (f: string) => `${f} NOT IN (:...p)`],
         ['$inL', (f: string) => `LOWER(${f}) IN (:...p)`],
         ['$notinL', (f: string) => `LOWER(${f}) NOT IN (:...p)`],
+      ])('should map %s', (operator, expected: (f: string) => string) => {
+        expect(map(operator, ['a', 'b'])).toEqual({
+          str: expected(field('name')),
+          params: { p: ['a', 'b'] },
+        });
+      });
+
+      it.skipIf(isMysql).each([
         ['$contArr', (f: string) => `${f} @> ARRAY[:...p]::varchar[]`],
         ['$intersectsArr', (f: string) => `${f} && ARRAY[:...p]::varchar[]`],
       ])('should map %s', (operator, expected: (f: string) => string) => {
@@ -206,6 +214,16 @@ describe('#crud-typeorm', () => {
           params: { p: ['a', 'b'] },
         });
       });
+
+      it.runIf(isMysql).each(['$contArr', '$intersectsArr'])(
+        'should refuse %s on a database without array operators',
+        (operator) => {
+          expect(() => map(operator, ['a', 'b'])).toThrowError(BadRequestException);
+          expect(() => map(operator, ['a', 'b'])).toThrowError(
+            `Operator '${operator}' is not supported by mysql`,
+          );
+        },
+      );
 
       it.each(['$in', '$notin', '$inL', '$notinL', '$contArr', '$intersectsArr'])(
         'should throw when the value of %s is not a full array',
@@ -326,7 +344,7 @@ describe('#crud-typeorm', () => {
       });
     });
 
-    describe('#array operators', () => {
+    describe.skipIf(isMysql)('#array operators', () => {
       const map = (name: string, operator: string) =>
         service.mapOperatorsToQuery({ field: name, operator, value: ['a'] }, 'p').str;
 

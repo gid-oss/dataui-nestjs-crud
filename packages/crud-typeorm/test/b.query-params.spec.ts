@@ -19,6 +19,8 @@ import { ProjectsService } from './__fixture__/projects.service';
 import { UsersService, UsersService2 } from './__fixture__/users.service';
 import { UserProfilesService } from './__fixture__/UserProfile.service';
 
+const isMysql = withCache.type === 'mysql';
+
 // tslint:disable:max-classes-per-file
 describe('#crud-typeorm', () => {
   describe('#query params', () => {
@@ -289,6 +291,17 @@ describe('#crud-typeorm', () => {
     });
 
     describe('#query filter', () => {
+      it.runIf(isMysql).each(['$contArr', '$intersectsArr'])(
+        'should return 400 for %s on a database without array operators',
+        async (operator) => {
+          const query = qb.setFilter({ field: 'name', operator, value: ['a'] }).query();
+          const res = await request(server).get('/companies').query(query);
+          expect(res.status).toBe(400);
+          expect(res.body.message).toBe(
+            `Operator '${operator}' is not supported by mysql`,
+          );
+        },
+      );
       it('should return data with limit', async () => {
         const query = qb.setLimit(4).query();
         const res = await request(server).get('/companies').query(query);

@@ -126,6 +126,8 @@ So the amount of combinations is really huge.
 - **`$exclL`** (`NOT LIKE|ILIKE %val%`, not contains)
 - **`$inL`** (`LOWER(field) IN`, in range, **_accepts multiple values_**)
 - **`$notinL`** (`LOWER(field) NOT IN`, not in range, **_accepts multiple values_**)
+- **`$contArr`** (`@>`, array column contains all the values, **_accepts multiple values_**, PostgreSQL only)
+- **`$intersectsArr`** (`&&`, array column contains at least one of the values, **_accepts multiple values_**, PostgreSQL only)
 
 ### filter
 

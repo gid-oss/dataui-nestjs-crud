@@ -1180,11 +1180,13 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
 
       case '$contArr':
         this.checkFilterIsArray(cond);
+        this.checkArrayOperatorIsSupported(cond);
         str = `${field} @> ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
         break;
 
       case '$intersectsArr':
         this.checkFilterIsArray(cond);
+        this.checkArrayOperatorIsSupported(cond);
         str = `${field} && ARRAY[:...${param}]${this.getArrayTypeCast(cond.field)}`;
         break;
 
@@ -1221,6 +1223,17 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       (!isNil(withLength) ? withLength : false)
     ) {
       this.throwBadRequestException(`Invalid column '${cond.field}' value`);
+    }
+  }
+
+  /**
+   * `$contArr` and `$intersectsArr` rely on the array operators of PostgreSQL.
+   */
+  protected checkArrayOperatorIsSupported(cond: QueryFilter) {
+    if (!['postgres', 'aurora-postgres', 'cockroachdb'].includes(this.dbName)) {
+      this.throwBadRequestException(
+        `Operator '${cond.operator}' is not supported by ${this.dbName}`,
+      );
     }
   }
 
