@@ -10,7 +10,7 @@ export class UserProfile extends BaseEntity {
   @IsString({ always: true })
   @MaxLength(32, { always: true })
   @Column({ type: 'varchar', length: 32, nullable: true, default: null })
-  name: string;
+  name!: string;
 
   @DeleteDateColumn({ nullable: true })
   deletedAt?: Date;

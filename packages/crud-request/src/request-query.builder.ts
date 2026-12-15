@@ -55,16 +55,16 @@ export class RequestQueryBuilder {
       extra: 'extra.',
     },
   };
-  private paramNames: {
-    [key in keyof RequestQueryBuilderOptions['paramNamesMap']]: string;
-  } = {};
+  private paramNames = {} as {
+    [key in keyof NonNullable<RequestQueryBuilderOptions['paramNamesMap']>]-?: string;
+  };
   private joinConditionString: IStringifyOptions = {
     encode: false,
     delimiter: this.options.delimStr,
     arrayFormat: 'indices',
   };
   public queryObject: { [key: string]: any } = {};
-  public queryString: string;
+  public queryString!: string;
 
   static setOptions(options: RequestQueryBuilderOptions) {
     RequestQueryBuilder._options = {
@@ -90,7 +90,7 @@ export class RequestQueryBuilder {
     customOperators?: CustomOperators,
   ): RequestQueryBuilder {
     const qb = new RequestQueryBuilder();
-    return isObject(params) ? qb.createFromParams(params, customOperators) : qb;
+    return isObject(params) ? qb.createFromParams(params!, customOperators) : qb;
   }
 
   get options(): RequestQueryBuilderOptions {
@@ -98,8 +98,8 @@ export class RequestQueryBuilder {
   }
 
   setParamNames() {
-    Object.keys(RequestQueryBuilder._options.paramNamesMap).forEach((key) => {
-      const name = RequestQueryBuilder._options.paramNamesMap[key];
+    Object.keys(RequestQueryBuilder._options.paramNamesMap!).forEach((key) => {
+      const name = RequestQueryBuilder._options.paramNamesMap![key];
       this.paramNames[key] = isString(name) ? (name as string) : (name[0] as string);
     });
   }
@@ -203,7 +203,7 @@ export class RequestQueryBuilder {
     customOperators?: CustomOperators,
   ): string {
     const filter = Array.isArray(f) ? { field: f[0], operator: f[1], value: f[2] } : f;
-    validateCondition(filter, cond, customOperators);
+    validateCondition(filter, cond, customOperators!);
     const d = this.options.delim;
 
     return (
@@ -224,12 +224,12 @@ export class RequestQueryBuilder {
     validateJoin(normalizedJoin);
 
     const conditions = isArrayFull(normalizedJoin.on)
-      ? { on: normalizedJoin.on.map((condition) => this.cond(condition, 'filter')) }
+      ? { on: normalizedJoin.on!.map((condition) => this.cond(condition, 'filter')) }
       : '';
 
     const fieldPart = normalizedJoin.field;
     const selectPart = isArrayFull(normalizedJoin.select)
-      ? delim + normalizedJoin.select.join(delimStr)
+      ? delim + normalizedJoin.select!.join(delimStr)
       : '';
     const conditionsPart = conditions
       ? delim + stringify(conditions, this.joinConditionString)
@@ -248,26 +248,26 @@ export class RequestQueryBuilder {
 
   private createFromParams(
     params: CreateQueryParams,
-    customOperators: CustomOperators,
+    customOperators?: CustomOperators,
   ): this {
-    this.select(params.fields);
-    this.search(params.search);
-    this.setFilter(params.filter, customOperators);
-    this.setOr(params.or, customOperators);
-    this.setJoin(params.join);
-    this.setLimit(params.limit);
-    this.setOffset(params.offset);
-    this.setPage(params.page);
-    this.sortBy(params.sort);
+    this.select(params.fields!);
+    this.search(params.search!);
+    this.setFilter(params.filter!, customOperators);
+    this.setOr(params.or!, customOperators);
+    this.setJoin(params.join!);
+    this.setLimit(params.limit!);
+    this.setOffset(params.offset!);
+    this.setPage(params.page!);
+    this.sortBy(params.sort!);
     if (params.resetCache) {
       this.resetCache();
     }
-    this.setIncludeDeleted(params.includeDeleted);
+    this.setIncludeDeleted(params.includeDeleted!);
     return this;
   }
 
   private checkQueryObjectParam(
-    cond: keyof RequestQueryBuilderOptions['paramNamesMap'],
+    cond: keyof NonNullable<RequestQueryBuilderOptions['paramNamesMap']>,
     defaults: any,
   ): string {
     const param = this.paramNames[cond];
@@ -280,7 +280,7 @@ export class RequestQueryBuilder {
   private setCondition(
     f: QueryFilter | QueryFilterArr | Array<QueryFilter | QueryFilterArr>,
     cond: 'filter' | 'or',
-    customOperators: CustomOperators,
+    customOperators?: CustomOperators,
   ): void {
     if (!isNil(f)) {
       const param = this.checkQueryObjectParam(cond, []);

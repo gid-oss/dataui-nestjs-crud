@@ -505,7 +505,7 @@ describe('#request-query', () => {
       });
       it('should throw an error, 1', () => {
         const params = { foo: 'bar' };
-        const options = undefined;
+        const options = undefined as unknown as ParamsOptions;
         expect(qp.parseParams.bind(qp, params, options)).toThrowError(
           RequestQueryException,
         );
@@ -533,14 +533,14 @@ describe('#request-query', () => {
       });
       it('should throw an error, 5', () => {
         const params = { foo: 'bar' };
-        const options = { foo: { field: 'foo', type: 'number' } };
+        const options: ParamsOptions = { foo: { field: 'foo', type: 'number' } };
         expect(qp.parseParams.bind(qp, params, options)).toThrowError(
           RequestQueryException,
         );
       });
       it('should throw an error, 6', () => {
         const params = { foo: 'bar' };
-        const options = { foo: { field: 'foo', type: 'uuid' } };
+        const options: ParamsOptions = { foo: { field: 'foo', type: 'uuid' } };
         expect(qp.parseParams.bind(qp, params, options)).toThrowError(
           RequestQueryException,
         );
@@ -768,7 +768,7 @@ describe('#request-query', () => {
 
     describe('#getParsed', () => {
       it('should return parsed params', () => {
-        const expected: ParsedRequestParams = {
+        const expected: Partial<ParsedRequestParams> = {
           fields: [],
           paramsFilter: [],
           search: undefined,

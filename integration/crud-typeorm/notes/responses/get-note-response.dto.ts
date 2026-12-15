@@ -4,9 +4,9 @@ import { IsNumber } from 'class-validator';
 export class GetNoteResponseDto {
   @ApiProperty({ type: 'number' })
   @IsNumber()
-  id: string;
+  id!: string;
 
   @ApiProperty({ type: 'number' })
   @IsNumber()
-  revisionId: string;
+  revisionId!: string;
 }

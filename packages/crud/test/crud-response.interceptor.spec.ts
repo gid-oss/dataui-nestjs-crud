@@ -14,10 +14,10 @@ describe('#crud', () => {
     let server: any;
 
     class Model {
-      id: number;
+      id!: number;
 
       @Exclude()
-      secret: string;
+      secret!: string;
     }
 
     const createModel = (): Model => {

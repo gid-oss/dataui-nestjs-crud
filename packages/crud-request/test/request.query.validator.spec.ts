@@ -9,6 +9,8 @@ import {
   validateSort,
   validateUUID,
 } from '../src/request-query.validator';
+import { ParamsOptions } from '../src/interfaces';
+import { QueryFilter } from '../src/types';
 
 describe('#request-query', () => {
   describe('#validator', () => {
@@ -135,9 +137,9 @@ describe('#request-query', () => {
         expect(() => validateJoin({ field: 'foo', on: {} as any })).toThrowError(
           'Invalid join on. Array of conditions expected',
         );
-        expect(() => validateJoin({ field: 'foo', on: null })).toThrowError(
-          'Invalid join on. Array of conditions expected',
-        );
+        expect(() =>
+          validateJoin({ field: 'foo', on: null as unknown as QueryFilter[] }),
+        ).toThrowError('Invalid join on. Array of conditions expected');
       });
       it('should throw when a condition of the on clause is invalid', () => {
         expect(() =>
@@ -196,9 +198,9 @@ describe('#request-query', () => {
         expect(() => validateNumeric(NaN, 'page')).toThrowError(
           'Invalid page. Number expected',
         );
-        expect(() => validateNumeric(undefined, 'offset')).toThrowError(
-          'Invalid offset. Number expected',
-        );
+        expect(() =>
+          validateNumeric(undefined as unknown as number, 'offset'),
+        ).toThrowError('Invalid offset. Number expected');
       });
       it('should pass with a number', () => {
         expect(validateNumeric(0, 'offset')).toBeUndefined();
@@ -208,9 +210,9 @@ describe('#request-query', () => {
 
     describe('#validateParamOption', () => {
       it('should throw when options is not an object', () => {
-        expect(() => validateParamOption(undefined, 'id')).toThrowError(
-          'Invalid param id. Invalid crud options',
-        );
+        expect(() =>
+          validateParamOption(undefined as unknown as ParamsOptions, 'id'),
+        ).toThrowError('Invalid param id. Invalid crud options');
       });
       it('should throw when the option is missing', () => {
         expect(() => validateParamOption({}, 'id')).toThrowError(

@@ -6,19 +6,19 @@ import { License } from './license.entity';
 @Entity('user_licenses')
 export class UserLicense {
   @PrimaryColumn()
-  userId: number;
+  userId!: number;
 
   @PrimaryColumn()
-  licenseId: number;
+  licenseId!: number;
 
   @ManyToOne((type) => User)
   @Type((t) => User)
-  user: User;
+  user!: User;
 
   @ManyToOne((type) => License)
   @Type((t) => License)
-  license: License;
+  license!: License;
 
   @Column()
-  yearsActive: number;
+  yearsActive!: number;
 }

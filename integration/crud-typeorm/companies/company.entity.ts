@@ -29,19 +29,19 @@ export class Company extends BaseEntity {
   @IsString({ always: true })
   @MaxLength(100, { always: true })
   @Column({ type: 'varchar', length: 100, nullable: false })
-  name: string;
+  name!: string;
 
   @IsOptional({ groups: [UPDATE] })
   @IsNotEmpty({ groups: [CREATE] })
   @IsString({ groups: [CREATE, UPDATE] })
   @MaxLength(100, { groups: [CREATE, UPDATE] })
   @Column({ type: 'varchar', length: 100, nullable: false, unique: true })
-  domain: string;
+  domain!: string;
 
   @IsOptional({ always: true })
   @IsString({ always: true })
   @Column({ type: 'text', nullable: true, default: null })
-  description: string;
+  description!: string;
 
   @DeleteDateColumn({ nullable: true })
   deletedAt?: Date;
@@ -52,8 +52,8 @@ export class Company extends BaseEntity {
 
   @OneToMany((type) => User, (u) => u.company)
   @Type((t) => User)
-  users: User[];
+  users!: User[];
 
   @OneToMany((type) => Project, (p) => p.company)
-  projects: Project[];
+  projects!: Project[];
 }

@@ -25,7 +25,7 @@ export class TestSerializeService<T = TestSerializeModel> extends CrudService<T>
 
   async getMany(req: CrudRequest): Promise<GetManyDefaultResponse<T> | T[]> {
     const total = this.store.length;
-    const limit = this.getTake(req.parsed, req.options.query);
+    const limit = this.getTake(req.parsed, req.options.query!);
     const offset = this.getSkip(req.parsed, limit);
 
     return this.decidePagination(req.parsed, req.options)
@@ -41,10 +41,12 @@ export class TestSerializeService<T = TestSerializeModel> extends CrudService<T>
   async replaceOne(req: CrudRequest, dto: T): Promise<any> {}
 
   async deleteOne(req: CrudRequest): Promise<any> {
-    return req.options.routes.deleteOneBase.returnDeleted ? this.store[0] : undefined;
+    return req.options.routes!.deleteOneBase!.returnDeleted ? this.store[0] : undefined;
   }
 
   async recoverOne(req: CrudRequest): Promise<any> {
-    return req.options.routes.recoverOneBase.returnRecovered ? this.store[0] : undefined;
+    return req.options.routes!.recoverOneBase!.returnRecovered
+      ? this.store[0]
+      : undefined;
   }
 }

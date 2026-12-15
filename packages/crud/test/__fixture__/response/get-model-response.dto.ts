@@ -1,10 +1,10 @@
 import { Exclude } from 'class-transformer';
 
 export class GetModelResponseDto {
-  id: number;
-  name: string;
+  id!: number;
+  name!: string;
   @Exclude()
-  email: string;
+  email!: string;
 
-  isActive: boolean;
+  isActive!: boolean;
 }

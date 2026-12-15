@@ -15,19 +15,19 @@ export class SerializeHelper {
     class GetManyResponseDto implements GetManyDefaultResponse<any> {
       @ApiProperty({ type: dto, isArray: true })
       @Type(() => dto)
-      data: any[];
+      data!: any[];
 
       @ApiProperty({ type: 'number' })
-      count: number;
+      count!: number;
 
       @ApiProperty({ type: 'number' })
-      total: number;
+      total!: number;
 
       @ApiProperty({ type: 'number' })
-      page: number;
+      page!: number;
 
       @ApiProperty({ type: 'number' })
-      pageCount: number;
+      pageCount!: number;
     }
 
     Object.defineProperty(GetManyResponseDto, 'name', {

@@ -9,7 +9,7 @@ export class Device {
   @IsOptional({ always: true })
   @IsUUID('4', { always: true })
   @PrimaryGeneratedColumn('uuid')
-  deviceKey: string;
+  deviceKey!: string;
 
   @IsOptional({ always: true })
   @IsString({ always: true })

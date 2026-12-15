@@ -90,14 +90,14 @@ export class CrudRoutesFactory {
     const authOptions = R.getCrudAuthOptions(this.target);
     this.options.auth = isObjectFull(authOptions) ? authOptions : {};
     if (isUndefined(this.options.auth.property)) {
-      this.options.auth.property = CrudConfigService.config.auth.property;
+      this.options.auth.property = CrudConfigService.config.auth!.property;
     }
     if (isUndefined(this.options.auth.groups)) {
-      this.options.auth.groups = CrudConfigService.config.auth.groups;
+      this.options.auth.groups = CrudConfigService.config.auth!.groups;
     }
     if (isUndefined(this.options.auth.classTransformOptions)) {
       this.options.auth.classTransformOptions =
-        CrudConfigService.config.auth.classTransformOptions;
+        CrudConfigService.config.auth!.classTransformOptions;
     }
 
     // merge query config
@@ -105,14 +105,14 @@ export class CrudRoutesFactory {
     this.options.query = { ...CrudConfigService.config.query, ...query };
 
     // merge routes config
-    const routes = isObjectFull(this.options.routes) ? this.options.routes : {};
-    this.options.routes = deepmerge(CrudConfigService.config.routes, routes, {
+    const routes = isObjectFull(this.options.routes) ? this.options.routes! : {};
+    this.options.routes = deepmerge(CrudConfigService.config.routes!, routes, {
       arrayMerge: (target, source, opts) => source,
     });
 
     // merge operators config
-    const operators = isObjectFull(this.options.operators) ? this.options.operators : {};
-    this.options.operators = deepmerge(CrudConfigService.config.operators, operators);
+    const operators = isObjectFull(this.options.operators) ? this.options.operators! : {};
+    this.options.operators = deepmerge(CrudConfigService.config.operators!, operators);
 
     // set params
     this.options.params = isObjectFull(this.options.params)
@@ -122,7 +122,7 @@ export class CrudRoutesFactory {
       : {};
     const hasPrimary = this.getPrimaryParams().length > 0;
     if (!hasPrimary) {
-      this.options.params.id = {
+      this.options.params!.id = {
         field: 'id',
         type: 'number',
         primary: true,
@@ -158,7 +158,7 @@ export class CrudRoutesFactory {
       : this.options.serialize.replace || this.modelType;
     this.options.serialize.delete =
       isFalse(this.options.serialize.delete) ||
-      !this.options.routes.deleteOneBase.returnDeleted
+      !this.options.routes!.deleteOneBase!.returnDeleted
         ? false
         : this.options.serialize.delete || this.modelType;
 
@@ -308,20 +308,20 @@ export class CrudRoutesFactory {
    * @returns
    */
   protected canCreateRoute(name: BaseRouteName) {
-    const only = this.options.routes.only;
-    const exclude = this.options.routes.exclude;
+    const only = this.options.routes!.only;
+    const exclude = this.options.routes!.exclude;
 
     // include recover route only for models with soft delete option
-    if (name === 'recoverOneBase' && this.options.query.softDelete !== true) {
+    if (name === 'recoverOneBase' && this.options.query!.softDelete !== true) {
       return false;
     }
 
     if (isArrayFull(only)) {
-      return only.some((route) => route === name);
+      return only!.some((route) => route === name);
     }
 
     if (isArrayFull(exclude)) {
-      return !exclude.some((route) => route === name);
+      return !exclude!.some((route) => route === name);
     }
 
     return true;
@@ -351,26 +351,26 @@ export class CrudRoutesFactory {
       ? this.modelType
       : SerializeHelper.createGetOneResponseDto(this.modelName);
 
-    this.swaggerModels.get = isFunction(this.options.serialize.get)
-      ? this.options.serialize.get
+    this.swaggerModels.get = isFunction(this.options.serialize!.get)
+      ? this.options.serialize!.get
       : modelType;
     this.swaggerModels.getMany =
-      this.options.serialize.getMany ||
+      this.options.serialize!.getMany ||
       SerializeHelper.createGetManyDto(this.swaggerModels.get, this.modelName);
-    this.swaggerModels.create = isFunction(this.options.serialize.create)
-      ? this.options.serialize.create
+    this.swaggerModels.create = isFunction(this.options.serialize!.create)
+      ? this.options.serialize!.create
       : modelType;
-    this.swaggerModels.update = isFunction(this.options.serialize.update)
-      ? this.options.serialize.update
+    this.swaggerModels.update = isFunction(this.options.serialize!.update)
+      ? this.options.serialize!.update
       : modelType;
-    this.swaggerModels.replace = isFunction(this.options.serialize.replace)
-      ? this.options.serialize.replace
+    this.swaggerModels.replace = isFunction(this.options.serialize!.replace)
+      ? this.options.serialize!.replace
       : modelType;
-    this.swaggerModels.delete = isFunction(this.options.serialize.delete)
-      ? this.options.serialize.delete
+    this.swaggerModels.delete = isFunction(this.options.serialize!.delete)
+      ? this.options.serialize!.delete
       : modelType;
-    this.swaggerModels.recover = isFunction(this.options.serialize.recover)
-      ? this.options.serialize.recover
+    this.swaggerModels.recover = isFunction(this.options.serialize!.recover)
+      ? this.options.serialize!.recover
       : modelType;
 
     Swagger.setExtraModels(this.swaggerModels);
@@ -383,7 +383,7 @@ export class CrudRoutesFactory {
   protected createRoutes(routesSchema: BaseRoute[]) {
     // primary keys that are not disabled, i.e. doesn't have `{ disabled: true }`
     const primaryParams = this.getPrimaryParams().filter(
-      (param) => !this.options.params[param].disabled,
+      (param) => !this.options.params![param].disabled,
     );
 
     routesSchema.forEach((route) => {
@@ -502,7 +502,7 @@ export class CrudRoutesFactory {
    */
   protected getPrimaryParams(): string[] {
     return objKeys(this.options.params).filter(
-      (param) => this.options.params[param] && this.options.params[param].primary,
+      (param) => this.options.params![param] && this.options.params![param].primary,
     );
   }
 
@@ -548,7 +548,7 @@ export class CrudRoutesFactory {
     //  add ValidationPipe to create, update and replace operations
     if (isIn(name, routes)) {
       const action = this.routeNameAction(name);
-      const hasDto = !isNil(this.options.dto[action]);
+      const hasDto = !isNil(this.options.dto![action]);
       const { UPDATE, CREATE } = CrudValidationGroups;
       const groupEnum = isIn(name, ['updateOneBase', 'replaceOneBase']) ? UPDATE : CREATE;
       const group = !hasDto ? groupEnum : undefined;
@@ -565,7 +565,7 @@ export class CrudRoutesFactory {
       R.setRouteArgsTypes([Object, bulkDto], this.targetProto, name);
     } else if (isIn(name, ['createOneBase', 'updateOneBase', 'replaceOneBase'])) {
       const action = this.routeNameAction(name);
-      const dto = this.options.dto[action] || this.modelType;
+      const dto = this.options.dto![action] || this.modelType;
       R.setRouteArgsTypes([Object, dto], this.targetProto, name);
     } else {
       R.setRouteArgsTypes([Object], this.targetProto, name);
@@ -579,21 +579,21 @@ export class CrudRoutesFactory {
    * @param name
    */
   protected setInterceptors(name: BaseRouteName) {
-    const interceptors = this.options.routes[name].interceptors;
+    const interceptors = this.options.routes![name]!.interceptors;
     R.setInterceptors(
       [
         CrudRequestInterceptor,
         CrudResponseInterceptor,
-        ...(isArrayFull(interceptors) ? /* istanbul ignore next */ interceptors : []),
+        ...(isArrayFull(interceptors) ? /* istanbul ignore next */ interceptors! : []),
       ],
       this.targetProto[name],
     );
   }
 
   protected setDecorators(name: BaseRouteName) {
-    const decorators = this.options.routes[name].decorators;
+    const decorators = this.options.routes![name]!.decorators;
     R.setDecorators(
-      isArrayFull(decorators) ? /* istanbul ignore next */ decorators : [],
+      isArrayFull(decorators) ? /* istanbul ignore next */ decorators! : [],
       this.targetProto,
       name,
     );
@@ -638,10 +638,10 @@ export class CrudRoutesFactory {
     // get path params that are not disabled, and not primary key (if removePrimary is true)
     // for this path `users/:id` the params are ['id']
     const params = objKeys(this.options.params)
-      .filter((key) => !this.options.params[key].disabled)
-      .filter((key) => !(removePrimary && this.options.params[key].primary))
+      .filter((key) => !this.options.params![key].disabled)
+      .filter((key) => !(removePrimary && this.options.params![key].primary))
       // example: { id: opts.params.id, ... }
-      .reduce((a, c) => ({ ...a, [c]: this.options.params[c] }), {});
+      .reduce((a, c) => ({ ...a, [c]: this.options.params![c] }), {});
 
     const pathParamsMeta = Swagger.createPathParamsMeta(params);
     Swagger.setParams([...metadata, ...pathParamsMeta], this.targetProto[name]);

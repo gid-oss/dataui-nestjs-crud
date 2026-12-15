@@ -46,7 +46,7 @@ describe('#crud', () => {
           pageCount: 1,
           total: 100,
         };
-        expect(service.createPageInfo([], 100, undefined, undefined)).toMatchObject(
+        expect(service.createPageInfo([], 100, undefined!, undefined!)).toMatchObject(
           expected,
         );
       });
