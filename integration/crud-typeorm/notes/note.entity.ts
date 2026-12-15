@@ -7,4 +7,7 @@ export class Note {
 
   @Column({ name: 'revision_id', nullable: false })
   revisionId: number;
+
+  @Column({ type: 'simple-array', nullable: true })
+  tags?: string[];
 }

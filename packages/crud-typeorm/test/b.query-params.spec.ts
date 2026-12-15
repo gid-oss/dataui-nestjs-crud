@@ -19,7 +19,7 @@ import { ProjectsService } from './__fixture__/projects.service';
 import { UsersService, UsersService2 } from './__fixture__/users.service';
 import { UserProfilesService } from './__fixture__/UserProfile.service';
 
-const isMysql = withCache.type === 'mysql';
+const isPostgres = withCache.type === 'postgres';
 
 // tslint:disable:max-classes-per-file
 describe('#crud-typeorm', () => {
@@ -291,14 +291,14 @@ describe('#crud-typeorm', () => {
     });
 
     describe('#query filter', () => {
-      it.runIf(isMysql).each(['$contArr', '$intersectsArr'])(
+      it.skipIf(isPostgres).each(['$contArr', '$intersectsArr'])(
         'should return 400 for %s on a database without array operators',
         async (operator) => {
           const query = qb.setFilter({ field: 'name', operator, value: ['a'] }).query();
           const res = await request(server).get('/companies').query(query);
           expect(res.status).toBe(400);
           expect(res.body.message).toBe(
-            `Operator '${operator}' is not supported by mysql`,
+            `Operator '${operator}' is not supported by ${withCache.type}`,
           );
         },
       );
@@ -842,6 +842,44 @@ describe('#crud-typeorm', () => {
           .search({ name: { $inexistentOperator: ['project7', 'project8', 'project9'] } })
           .query();
         const res = projects4().query(query).expect(500);
+      });
+      describe('array operators on a simple-array column', () => {
+        const noteIds = async (search: object) => {
+          const query = qb.search(search).query();
+          const res = await request(server).get('/notes').query(query).expect(200);
+          return res.body.map((note: Note) => note.id);
+        };
+
+        it('should return the rows having all the values with $contArr', async () => {
+          expect(
+            await noteIds({ tags: { $contArr: ['red', 'green'] } }),
+          ).toIncludeSameMembers([1, 4]);
+          expect(await noteIds({ tags: { $contArr: ['red'] } })).toIncludeSameMembers([
+            1, 2, 4,
+          ]);
+        });
+        it('should return the rows having one of the values with $intersectsArr', async () => {
+          expect(
+            await noteIds({ tags: { $intersectsArr: ['blue', 'red'] } }),
+          ).toIncludeSameMembers([1, 2, 3, 4]);
+          expect(
+            await noteIds({ tags: { $intersectsArr: ['blue'] } }),
+          ).toIncludeSameMembers([3, 4]);
+        });
+        it('should compare whole values', async () => {
+          expect(await noteIds({ tags: { $contArr: ['re'] } })).toEqual([]);
+          expect(await noteIds({ tags: { $intersectsArr: ['purple', 'gree'] } })).toEqual(
+            [],
+          );
+        });
+        it('should work as a filter in the query string', async () => {
+          const res = await request(server)
+            .get('/notes')
+            .query('filter=tags||$contArr||green,blue')
+            .expect(200);
+          expect(res.body.map((note: Note) => note.id)).toIncludeSameMembers([3, 4]);
+          expect(res.body[0].tags).toBeInstanceOf(Array);
+        });
       });
       it('should search by display column name, but use dbName in sql query', async () => {
         const query = qb.search({ revisionId: 2 }).query();
