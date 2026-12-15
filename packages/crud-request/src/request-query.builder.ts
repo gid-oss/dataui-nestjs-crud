@@ -228,9 +228,9 @@ export class RequestQueryBuilder {
       : '';
 
     const fieldPart = normalizedJoin.field;
-    const selectPart = isArrayFull(normalizedJoin.select)
-      ? delim + normalizedJoin.select.join(delimStr)
-      : '';
+    // the fields part stays, empty, in front of the conditions
+    const select = (normalizedJoin.select || []).join(delimStr);
+    const selectPart = select || conditions ? delim + select : '';
     const conditionsPart = conditions
       ? delim + stringify(conditions, this.joinConditionString)
       : '';
