@@ -285,6 +285,38 @@ describe('#request-query', () => {
           expect(test.join[1]).toMatchObject(expected[1]);
           expect(test.join[2]).toMatchObject(expected[2]);
         });
+        it.each(['foo||bar||baz', 'foo||bar||on=a||eq||1', 'foo||bar||on[a]=b||eq||1'])(
+          'should throw when the conditions of "%s" are not a list',
+          (join) => {
+            expect(qp.parseQuery.bind(qp, { join })).toThrowError(
+              'Invalid join on. Array of conditions expected',
+            );
+          },
+        );
+      });
+
+      describe('#parse limit, offset and page bounds', () => {
+        it.each(['limit', 'offset', 'page'])('should throw on a negative %s', (name) => {
+          expect(qp.parseQuery.bind(qp, { [name]: '-1' })).toThrowError(
+            `Invalid ${name}. Non-negative integer expected`,
+          );
+        });
+        it.each(['limit', 'offset', 'page'])(
+          'should throw on a %s that is not an integer',
+          (name) => {
+            expect(qp.parseQuery.bind(qp, { [name]: '1.5' })).toThrowError(
+              RequestQueryException,
+            );
+          },
+        );
+        it.each(['limit', 'offset', 'page'])('should accept zero as %s', (name) => {
+          expect(qp.parseQuery({ [name]: '0' })[name]).toBe(0);
+        });
+        it('should keep accepting a negative cache and includeDeleted', () => {
+          const test = qp.parseQuery({ cache: '-1', include_deleted: '-1' });
+          expect(test.cache).toBe(-1);
+          expect(test.includeDeleted).toBe(-1);
+        });
       });
 
       describe('#parse sort', () => {

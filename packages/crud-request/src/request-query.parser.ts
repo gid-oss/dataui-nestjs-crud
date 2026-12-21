@@ -2,6 +2,7 @@ import {
   hasLength,
   hasValue,
   isArrayFull,
+  isArrayStrings,
   isDate,
   isDateString,
   isNil,
@@ -24,6 +25,7 @@ import { RequestQueryBuilder } from './request-query.builder';
 import {
   validateCondition,
   validateJoin,
+  validateNaturalNumber,
   validateNumeric,
   validateParamOption,
   validateSort,
@@ -419,9 +421,14 @@ export class RequestQueryParser implements ParsedRequestParams {
   }
 
   private parseJoinConditions(conditionsString: string): QueryFilter[] {
-    const conditions: string[] = parse(conditionsString, this._joinConditionParseOptions)[
+    const conditions = parse(conditionsString, this._joinConditionParseOptions)[
       'on'
-    ];
+    ] as string[];
+
+    if (!isArrayStrings(conditions)) {
+      throw new RequestQueryException('Invalid join on. Array of conditions expected');
+    }
+
     return conditions.map((cond: string) => this.conditionParser('filter', {}, cond));
   }
 
@@ -458,7 +465,12 @@ export class RequestQueryParser implements ParsedRequestParams {
     data: string,
   ): number {
     const val = this.parseValue(data);
-    validateNumeric(val, num);
+
+    if (num === 'limit' || num === 'offset' || num === 'page') {
+      validateNaturalNumber(val, num);
+    } else {
+      validateNumeric(val, num);
+    }
 
     return val;
   }

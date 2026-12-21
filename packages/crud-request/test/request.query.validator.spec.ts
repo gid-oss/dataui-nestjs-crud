@@ -4,6 +4,7 @@ import {
   validateCondition,
   validateFields,
   validateJoin,
+  validateNaturalNumber,
   validateNumeric,
   validateParamOption,
   validateSort,
@@ -203,6 +204,27 @@ describe('#request-query', () => {
       it('should pass with a number', () => {
         expect(validateNumeric(0, 'offset')).toBeUndefined();
         expect(validateNumeric(10, 'limit')).toBeUndefined();
+      });
+    });
+
+    describe('#validateNaturalNumber', () => {
+      it('should throw when the value is not a number', () => {
+        expect(() => validateNaturalNumber('1' as any, 'limit')).toThrowError(
+          'Invalid limit. Number expected',
+        );
+      });
+      it.each([-1, -0.5, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+        'should throw on %s',
+        (value) => {
+          expect(() => validateNaturalNumber(value, 'limit')).toThrowError(
+            'Invalid limit. Non-negative integer expected',
+          );
+        },
+      );
+      it('should pass with zero or a positive integer', () => {
+        expect(validateNaturalNumber(0, 'offset')).toBeUndefined();
+        expect(validateNaturalNumber(10, 'limit')).toBeUndefined();
+        expect(validateNaturalNumber(Number.MAX_SAFE_INTEGER, 'page')).toBeUndefined();
       });
     });
 
