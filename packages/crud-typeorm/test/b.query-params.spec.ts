@@ -234,7 +234,185 @@ describe('#crud-typeorm', () => {
       it('should throw status 400', async () => {
         const query = qb.setFilter({ field: 'invalid', operator: 'isnull' }).query();
         const res = await request(server).get('/companies').query(query);
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(400);
+      });
+    });
+
+    describe('#unknown fields', () => {
+      const search = (s: any) => ({ s: JSON.stringify(s) });
+      const expectUnknown = (res: any, field: string) => {
+        expect(res.status).toBe(400);
+        expect(res.body.message).toBe(`Invalid column name: "${field}"`);
+      };
+
+      it.each(['notAColumn', 'test.notAColumn', 'constructor', '__proto__'])(
+        'should return status 400 for a filter on "%s"',
+        async (field) => {
+          const res = await request(server)
+            .get('/users')
+            .query({ filter: `${field}||$eq||x` });
+          expectUnknown(res, field);
+        },
+      );
+      it('should return status 400 for an or on an unknown column', async () => {
+        const res = await request(server)
+          .get('/users')
+          .query({ or: 'notAColumn||$eq||x' });
+        expectUnknown(res, 'notAColumn');
+      });
+      it.each([
+        [{ notAColumn: 'x' }],
+        [{ 'test.notAColumn': { $eq: 'x' } }],
+        [{ $and: [{ id: 1 }, { notAColumn: 'x' }] }],
+        [{ $or: [{ id: 1 }, { notAColumn: 'x' }] }],
+        [{ id: 1, $or: [{ id: 2 }, { notAColumn: 'x' }] }],
+        [{ $not: [{ notAColumn: 'x' }] }],
+      ])('should return status 400 for the search %j', async (s) => {
+        const res = await request(server).get('/users').query(search(s));
+        expect(res.status).toBe(400);
+        expect(res.body.message).toContain('Invalid column name');
+      });
+      it('should return status 400 for a sort on an unknown column', async () => {
+        const res = await request(server).get('/users').query({ sort: 'notAColumn,ASC' });
+        expectUnknown(res, 'notAColumn');
+      });
+      it('should return status 400 on one entity too', async () => {
+        const res = await request(server)
+          .get('/users/1')
+          .query({ filter: 'notAColumn||$eq||x' });
+        expectUnknown(res, 'notAColumn');
+      });
+      it('should return status 400 before a shallow update', async () => {
+        const res = await request(server)
+          .patch('/projects/1')
+          .query({ filter: 'notAColumn||$eq||x' })
+          .send({});
+        expectUnknown(res, 'notAColumn');
+      });
+      it('should accept a column under the alias of the entity', async () => {
+        const res = await request(server)
+          .get('/users')
+          .query({ filter: 'User.id||$eq||1', sort: 'User.id,ASC' });
+        expect(res.status).toBe(200);
+        expect(res.body).toBeArrayOfSize(1);
+      });
+
+      describe('#relations', () => {
+        it('should return status 400 when the relation is not joined', async () => {
+          const filtered = await request(server)
+            .get('/users')
+            .query({ filter: 'company.id||$eq||1' });
+          expectUnknown(filtered, 'company.id');
+          const sorted = await request(server)
+            .get('/users')
+            .query({ sort: 'company.id,ASC' });
+          expectUnknown(sorted, 'company.id');
+        });
+        it('should accept a column of a joined relation', async () => {
+          const res = await request(server).get('/users').query({
+            join: 'company',
+            filter: 'company.id||$eq||1',
+            sort: 'company.id,ASC',
+          });
+          expect(res.status).toBe(200);
+          expect(res.body.length).toBeGreaterThan(0);
+        });
+        it('should return status 400 for an unknown column of a joined relation', async () => {
+          const filtered = await request(server)
+            .get('/users')
+            .query({ join: 'company', filter: 'company.notAColumn||$eq||1' });
+          expectUnknown(filtered, 'company.notAColumn');
+          const sorted = await request(server)
+            .get('/users')
+            .query({ join: 'company', sort: 'company.notAColumn,ASC' });
+          expectUnknown(sorted, 'company.notAColumn');
+        });
+        it('should know a joined relation by its alias only', async () => {
+          const join = ['company', 'company.projects'];
+          const byAlias = await request(server)
+            .get('/users2')
+            .query({ join, filter: 'pr.id||$eq||1' });
+          expect(byAlias.status).toBe(200);
+          const byName = await request(server)
+            .get('/users2')
+            .query({ join, filter: 'projects.id||$eq||1' });
+          expectUnknown(byName, 'projects.id');
+        });
+        it('should accept a column of an eager relation', async () => {
+          const res = await request(server)
+            .get('/myusers')
+            .query({ sort: 'userCompany.id,DESC' });
+          expect(res.status).toBe(200);
+        });
+        it('should check the columns of the conditions of a join', async () => {
+          const known = await request(server)
+            .get('/profiles')
+            .query({ join: 'user||email||on[0]=user.id||$eq||1' });
+          expect(known.status).toBe(200);
+          const unknown = await request(server)
+            .get('/profiles')
+            .query({ join: 'user||email||on[0]=user.notAColumn||$eq||1' });
+          expectUnknown(unknown, 'user.notAColumn');
+        });
+        it('should ignore a relation asked twice', async () => {
+          const res = await request(server)
+            .get('/users')
+            .query({ join: ['company', 'company'] });
+          expect(res.status).toBe(200);
+          expect(res.body[0].company).toBeDefined();
+        });
+        it('should ignore a nested relation asked without its parent', async () => {
+          const res = await request(server)
+            .get('/users')
+            .query({ join: 'company.projects' });
+          expect(res.status).toBe(200);
+          expect(res.body[0].company).toBeUndefined();
+        });
+        it('should return status 400 when the conditions of a join are not a list', async () => {
+          const res = await request(server)
+            .get('/users')
+            .query({ join: 'company||name||on=x' });
+          expect(res.status).toBe(400);
+        });
+      });
+    });
+
+    describe('#paging bounds', () => {
+      it.each(['limit', 'offset', 'page'])(
+        'should return status 400 for a negative %s',
+        async (name) => {
+          const res = await request(server)
+            .get('/users')
+            .query({ limit: 1, [name]: -1 });
+          expect(res.status).toBe(400);
+          expect(res.body.message).toBe(`Invalid ${name}. Non-negative integer expected`);
+        },
+      );
+      it.each(['limit', 'offset', 'page'])(
+        'should return status 400 for a %s that is not an integer',
+        async (name) => {
+          const res = await request(server)
+            .get('/users')
+            .query({ limit: 1, [name]: 1.5 });
+          expect(res.status).toBe(400);
+        },
+      );
+      it('should not let a negative limit go around maxLimit', async () => {
+        const res = await request(server).get('/companies').query({ limit: -1 });
+        expect(res.status).toBe(400);
+      });
+      it('should return status 400 when page and limit give an offset out of range', async () => {
+        const res = await request(server)
+          .get('/users')
+          .query({ limit: Number.MAX_SAFE_INTEGER, page: 3 });
+        expect(res.status).toBe(400);
+        expect(res.body.message).toBe('Invalid page. Out of range');
+      });
+      it('should keep accepting zero', async () => {
+        const res = await request(server)
+          .get('/users')
+          .query({ limit: 0, offset: 0, page: 0 });
+        expect(res.status).toBe(200);
       });
     });
 
@@ -426,7 +604,7 @@ describe('#crud-typeorm', () => {
           })
           .query();
         const res = await request(server).get('/users/1').query(query);
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(400);
       });
       it('should return status 400, 2', async () => {
         const query = qb
@@ -439,7 +617,7 @@ describe('#crud-typeorm', () => {
           })
           .query();
         const res = await request(server).get('/users/1').query(query);
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(400);
       });
       it('should return status 400, 3', async () => {
         const query = qb
@@ -452,7 +630,7 @@ describe('#crud-typeorm', () => {
           })
           .query();
         const res = await request(server).get('/users/1').query(query);
-        expect(res.status).toBe(500);
+        expect(res.status).toBe(400);
       });
       it('should return status 200', async () => {
         const query = qb

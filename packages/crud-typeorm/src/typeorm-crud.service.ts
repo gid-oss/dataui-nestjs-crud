@@ -356,23 +356,32 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       }
     }
 
+    // checked after the joins: a search and a sort may name the columns of the entity
+    // and those of each relation the query joins
+    const columns = this.getQueryColumns(builder);
+    this.checkSearchFieldsAreKnown(parsed.search, columns);
+
     /* istanbul ignore else */
     if (many) {
       // set sort (order by)
-      const sort = this.getSort(parsed, options.query);
+      const sort = this.getSort(parsed, options.query, columns);
       builder.orderBy(sort);
 
       // set take
       const take = this.getTake(parsed, options.query);
       /* istanbul ignore else */
-      if (isFinite(take)) {
+      if (Number.isFinite(take)) {
         builder.take(take);
       }
 
       // set skip
       const skip = this.getSkip(parsed, take);
       /* istanbul ignore else */
-      if (isFinite(skip)) {
+      if (Number.isFinite(skip)) {
+        // `page` times `limit` may be more than a database takes as an offset
+        if (!Number.isSafeInteger(skip)) {
+          this.throwBadRequestException('Invalid page. Out of range');
+        }
         builder.skip(skip);
       }
     }
@@ -440,6 +449,8 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       : await this.createBuilder(parsed, options, true, withDeleted);
 
     if (shallow) {
+      // no join here: only the columns of the entity
+      this.checkSearchFieldsAreKnown(parsed.search, this.getQueryColumns(builder));
       this.setSearchCondition(builder, parsed.search, options.operators?.custom);
     }
 
@@ -648,6 +659,19 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
       return true;
     }
 
+    const columns = this.getQueryColumns(builder);
+    const parentField = cond.field.split('.').slice(0, -1).join('.');
+
+    // A nested relation is joined after the relation it starts from. Checked before
+    // the metadata is read, which keeps what it finds.
+    if (parentField) {
+      const parentAlias = joinOptions[parentField]?.alias || parentField.split('.').pop();
+
+      if (!columns.has(parentAlias)) {
+        return true;
+      }
+    }
+
     const allowedRelation = this.getRelationMetadata(cond.field, options);
 
     if (!allowedRelation) {
@@ -657,7 +681,15 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     const relationType = options.required ? 'innerJoin' : 'leftJoin';
     const alias = options.alias ? options.alias : allowedRelation.name;
 
+    // a relation is joined once
+    if (columns.has(alias)) {
+      return true;
+    }
+
     if (cond.on) {
+      columns.set(alias, allowedRelation.columns);
+      cond.on.forEach((on) => this.checkFieldIsKnown(on.field, columns));
+
       const conds = cond.on.map((condition, i) =>
         this.mapOperatorsToQuery(condition, `andCondition${i}`, {}),
       );
@@ -977,6 +1009,91 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     }
   }
 
+  /**
+   * Columns that a condition or a sort of this query may name, by alias: those of
+   * the entity, and those of each relation joined so far.
+   */
+  protected getQueryColumns(builder: SelectQueryBuilder<T>): Map<string, string[]> {
+    const columns = new Map<string, string[]>();
+
+    for (const alias of builder.expressionMap.aliases) {
+      if (alias.hasMetadata) {
+        columns.set(
+          alias.name,
+          alias.metadata.columns.map((column) => column.propertyPath),
+        );
+      }
+    }
+
+    return columns;
+  }
+
+  /**
+   * Fields named by a search condition: the ones `setSearchCondition` reads.
+   */
+  protected getSearchFields(search: SCondition): string[] {
+    if (!isObject(search)) {
+      return [];
+    }
+    if (isArrayFull(search.$not)) {
+      return this.getSearchListFields(search.$not);
+    }
+    if (isArrayFull(search.$and)) {
+      return this.getSearchListFields(search.$and);
+    }
+    if (isArrayFull(search.$or)) {
+      const fields = objKeys(search).filter((key) => key !== '$or');
+      return [...fields, ...this.getSearchListFields(search.$or)];
+    }
+
+    return objKeys(search);
+  }
+
+  protected getSearchListFields(list: SCondition[]): string[] {
+    const fields: string[] = [];
+
+    for (const search of list) {
+      fields.push(...this.getSearchFields(search));
+    }
+
+    return fields;
+  }
+
+  protected checkSearchFieldsAreKnown(
+    search: SCondition,
+    columns: Map<string, string[]>,
+  ): void {
+    this.getSearchFields(search).forEach((field) =>
+      this.checkFieldIsKnown(field, columns),
+    );
+  }
+
+  /**
+   * Answer 400 to a field that the query does not have. The database would refuse it,
+   * and the answer would be a 500.
+   *
+   * A field is `column`, or `alias.column` where the alias is the one of the entity
+   * or of a joined relation. Only the last two parts of a longer path count, as in
+   * `getFieldWithAlias`.
+   *
+   * @param field
+   * @param columns columns of the query, by alias
+   */
+  protected checkFieldIsKnown(field: string, columns: Map<string, string[]>): void {
+    if (!this.isValidFieldName(field)) {
+      this.throwBadRequestException(`Invalid field name: "${field}"`);
+    }
+
+    const path = field.split('.');
+    const column = path.pop();
+    const alias = path.length ? path.pop() : this.alias;
+    const known = columns.has(alias) && columns.get(alias).includes(column);
+
+    if (!known) {
+      this.throwBadRequestException(`Invalid column name: "${field}"`);
+    }
+  }
+
   protected getSelect(query: ParsedRequestParams, options: QueryOptions): string[] {
     const allowed = this.getAllowedColumns(this.entityColumns, options);
 
@@ -996,11 +1113,21 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return Array.from(new Set(select));
   }
 
-  protected getSort(query: ParsedRequestParams, options: QueryOptions) {
+  /**
+   * @param query
+   * @param options
+   * @param columns columns of the query, by alias: when given, a sort on any other
+   * field is refused
+   */
+  protected getSort(
+    query: ParsedRequestParams,
+    options: QueryOptions,
+    columns?: Map<string, string[]>,
+  ) {
     return query.sort && query.sort.length
-      ? this.mapSort(query.sort)
+      ? this.mapSort(query.sort, columns)
       : options.sort && options.sort.length
-      ? this.mapSort(options.sort)
+      ? this.mapSort(options.sort, columns)
       : {};
   }
 
@@ -1017,6 +1144,11 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
 
     switch (cols.length) {
       case 1:
+        // an unknown name would be read as `undefined` in `entityColumnsHash`
+        if (!this.entityColumns.includes(field)) {
+          this.throwBadRequestException(`Invalid column name: "${field}"`);
+        }
+
         if (sort) {
           return `${this.alias}.${field}`;
         }
@@ -1037,10 +1169,14 @@ export class TypeOrmCrudService<T> extends CrudService<T, DeepPartial<T>> {
     return /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(field);
   }
 
-  protected mapSort(sort: QuerySort[]) {
+  protected mapSort(sort: QuerySort[], columns?: Map<string, string[]>) {
     const params: ObjectLiteral = {};
 
     for (let i = 0; i < sort.length; i++) {
+      if (columns) {
+        this.checkFieldIsKnown(sort[i].field, columns);
+      }
+
       const field = this.getFieldWithAlias(sort[i].field, true);
       const checkedFiled = this.checkSqlInjection(field);
       params[checkedFiled] = sort[i].order;

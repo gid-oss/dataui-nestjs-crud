@@ -118,6 +118,20 @@ export function validateNumeric(
   }
 }
 
+/**
+ * `limit`, `offset` and `page` count rows or pages: a whole number, zero or more.
+ * A negative `limit` is no limit at all for some databases, whatever `maxLimit` says.
+ */
+export function validateNaturalNumber(
+  val: number,
+  num: 'limit' | 'offset' | 'page' | string,
+): void {
+  validateNumeric(val, num);
+  if (!Number.isSafeInteger(val) || val < 0) {
+    throw new RequestQueryException(`Invalid ${num}. Non-negative integer expected`);
+  }
+}
+
 export function validateParamOption(options: ParamsOptions, name: string) {
   if (!isObject(options)) {
     throw new RequestQueryException(`Invalid param ${name}. Invalid crud options`);

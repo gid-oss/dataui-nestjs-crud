@@ -78,23 +78,14 @@ export abstract class CrudService<T, DTO = T> {
    * @param options
    */
   getTake(query: ParsedRequestParams, options: QueryOptions): number | null {
-    if (query.limit) {
-      return options.maxLimit
-        ? query.limit <= options.maxLimit
-          ? query.limit
-          : options.maxLimit
-        : query.limit;
-    }
-    /* istanbul ignore if */
-    if (options.limit) {
-      return options.maxLimit
-        ? options.limit <= options.maxLimit
-          ? options.limit
-          : options.maxLimit
-        : options.limit;
+    // a negative limit is below any `maxLimit`, and no limit at all for some databases
+    const limit = query.limit > 0 ? query.limit : options.limit;
+
+    if (limit && options.maxLimit) {
+      return Math.min(limit, options.maxLimit);
     }
 
-    return options.maxLimit ? options.maxLimit : null;
+    return limit || options.maxLimit || null;
   }
 
   /**
@@ -103,11 +94,14 @@ export abstract class CrudService<T, DTO = T> {
    * @param take
    */
   getSkip(query: ParsedRequestParams, take: number): number | null {
-    return query.page && take
-      ? take * (query.page - 1)
-      : query.offset
-      ? query.offset
-      : null;
+    if (query.page > 0 && take) {
+      return take * (query.page - 1);
+    }
+    if (query.offset > 0) {
+      return query.offset;
+    }
+
+    return null;
   }
 
   /**

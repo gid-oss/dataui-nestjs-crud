@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 
 import { Crud } from '@dataui/crud';
 import { RequestQueryBuilder, RequestQueryParser } from '@dataui/crud-request';
@@ -116,9 +116,112 @@ describe('#crud-typeorm', () => {
         expect(data).toBeArrayOfSize(1);
         expect(data[0].id).toBe(1);
       });
+
+      it('should throw on a search or a sort on an unknown column', async () => {
+        const options = { query: {} };
+        await expect(
+          service.createBuilder(createParsed({ notAColumn: 1 }), options),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          service.createBuilder(
+            { ...createParsed({}), sort: [{ field: 'notAColumn', order: 'ASC' }] },
+            options,
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          service.createBuilder(createParsed({}), {
+            query: { sort: [{ field: 'notAColumn', order: 'ASC' }] },
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('should throw when page and limit give an offset out of range', async () => {
+        const parsed = {
+          ...createParsed({}),
+          limit: Number.MAX_SAFE_INTEGER,
+          page: 3,
+        };
+        await expect(service.createBuilder(parsed, { query: {} })).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+
+      it('should keep a nested relation usable after it was asked without its parent', async () => {
+        // a service of its own: the metadata of a relation is kept by the instance
+        const fresh: any = new ProjectsService(app.get(getRepositoryToken(Project)));
+        const options = { query: { join: { company: {}, 'company.users': {} } } };
+        const withJoin = (...fields: string[]) => ({
+          ...createParsed({}),
+          join: fields.map((field) => ({ field })),
+        });
+
+        const orphan = await fresh.createBuilder(withJoin('company.users'), options);
+        expect(orphan.expressionMap.joinAttributes).toHaveLength(0);
+
+        const nested = await fresh.createBuilder(
+          withJoin('company', 'company.users'),
+          options,
+        );
+        expect(
+          nested.expressionMap.joinAttributes.map((join: any) => join.alias.name),
+        ).toEqual(['company', 'users']);
+        await expect(nested.getMany()).resolves.toBeInstanceOf(Array);
+      });
+
+      it('should join a relation once', async () => {
+        const options = { query: { join: { company: {} } } };
+        const parsed = {
+          ...createParsed({}),
+          join: [{ field: 'company' }, { field: 'company' }],
+        };
+        const builder = await service.createBuilder(parsed, options);
+        expect(builder.expressionMap.joinAttributes).toHaveLength(1);
+      });
+    });
+
+    describe('#getSearchFields', () => {
+      it('should return the fields that the search reads', () => {
+        expect(service.getSearchFields(undefined)).toEqual([]);
+        expect(service.getSearchFields({ a: 1, b: { $eq: 2 } })).toEqual(['a', 'b']);
+        expect(
+          service.getSearchFields({ $and: [{ a: 1 }, { $or: [{ b: 1 }] }] }),
+        ).toEqual(['a', 'b']);
+        expect(service.getSearchFields({ a: 1, $or: [{ b: 1 }, { c: 1 }] })).toEqual([
+          'a',
+          'b',
+          'c',
+        ]);
+        expect(service.getSearchFields({ $not: [{ a: 1 }, { b: 1 }] })).toEqual([
+          'a',
+          'b',
+        ]);
+      });
     });
 
     describe('#getOneOrFail', () => {
+      it('should throw on a search on an unknown column, shallow or not', async () => {
+        const req = { parsed: createParsed({ notAColumn: 1 }), options: { query: {} } };
+        await expect(service.getOneOrFail(req, true)).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+        await expect(service.getOneOrFail(req)).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+
+      it('should throw on a search on a relation in a shallow query', async () => {
+        const req = {
+          parsed: {
+            ...createParsed({ 'company.name': 'x' }),
+            join: [{ field: 'company' }],
+          },
+          options: { query: { join: { company: {} } } },
+        };
+        await expect(service.getOneOrFail(req, true)).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+
       it('should return a shallow entity without operators options', async () => {
         const req = { parsed: createParsed({ id: 1 }), options: { query: {} } };
         const data = await service.getOneOrFail(req, true);
@@ -414,6 +517,18 @@ describe('#crud-typeorm', () => {
       it('should not quote an own column for sorting', () => {
         expect(service.getFieldWithAlias('name', true)).toBe('Project.name');
       });
+
+      it.each(['notAColumn', 'constructor', 'toString', '__proto__'])(
+        'should throw on "%s", which is not a column',
+        (value) => {
+          expect(() => service.getFieldWithAlias(value)).toThrowError(
+            'Invalid column name',
+          );
+          expect(() => service.getFieldWithAlias(value, true)).toThrowError(
+            'Invalid column name',
+          );
+        },
+      );
 
       it('should keep a relation field as is', () => {
         expect(service.getFieldWithAlias('company.name')).toBe('company.name');
