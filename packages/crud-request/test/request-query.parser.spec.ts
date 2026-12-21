@@ -319,6 +319,125 @@ describe('#request-query', () => {
         });
       });
 
+      describe('#parse join conditions with several values', () => {
+        const parseOn = (join: string) => qp.parseQuery({ join }).join[0].on;
+
+        it('should keep both values of between', () => {
+          expect(parseOn('foo||bar||on[0]=baz||between||1,5')).toEqual([
+            { field: 'baz', operator: 'between', value: [1, 5] },
+          ]);
+        });
+        it('should keep all values of in, followed by another condition', () => {
+          expect(parseOn('foo||bar||on[0]=id||in||1,2,3,on[1]=baz||isnull')).toEqual([
+            { field: 'id', operator: 'in', value: [1, 2, 3] },
+            { field: 'baz', operator: 'isnull', value: '' },
+          ]);
+        });
+        it('should keep several conditions with several values each', () => {
+          expect(
+            parseOn('foo||bar||on[0]=id||in||1,2,on[1]=age||between||18,30'),
+          ).toEqual([
+            { field: 'id', operator: 'in', value: [1, 2] },
+            { field: 'age', operator: 'between', value: [18, 30] },
+          ]);
+        });
+        it('should keep a value containing "on" that is not a new condition', () => {
+          expect(parseOn('foo||bar||on[0]=state||in||on,off,only')).toEqual([
+            { field: 'state', operator: 'in', value: ['on', 'off', 'only'] },
+          ]);
+        });
+        it('should still accept conditions without an index', () => {
+          expect(parseOn('foo||bar||on[]=id||in||1,2,on[]=baz||isnull')).toEqual([
+            { field: 'id', operator: 'in', value: [1, 2] },
+            { field: 'baz', operator: 'isnull', value: '' },
+          ]);
+        });
+        it('should use the configured delimStr', () => {
+          const options = RequestQueryBuilder.getOptions();
+          const delimStr = options.delimStr;
+          RequestQueryBuilder.setOptions({ delimStr: '.' });
+          try {
+            const on = RequestQueryParser.create().parseQuery({
+              join: 'foo||bar||on[0]=id||in||1.2.3.on[1]=baz||isnull',
+            }).join[0].on;
+            expect(on).toEqual([
+              { field: 'id', operator: 'in', value: [1, 2, 3] },
+              { field: 'baz', operator: 'isnull', value: '' },
+            ]);
+          } finally {
+            RequestQueryBuilder.setOptions({ delimStr });
+          }
+        });
+        it('should parse what the builder generates', () => {
+          const on: QueryFilter[] = [
+            { field: 'id', operator: 'in', value: [1, 2, 3] },
+            { field: 'age', operator: 'between', value: [18, 30] },
+            { field: 'baz', operator: 'notnull' },
+          ];
+          const qb = RequestQueryBuilder.create().setJoin({
+            field: 'foo',
+            select: ['bar'],
+            on,
+          });
+          expect(parseOn(qb.queryObject.join[0])).toEqual([
+            on[0],
+            on[1],
+            { ...on[2], value: '' },
+          ]);
+        });
+      });
+
+      describe('#parse join conditions without fields', () => {
+        const parseJoin = (join: string) => qp.parseQuery({ join }).join[0];
+
+        it('should read a single condition placed right after the relation', () => {
+          expect(parseJoin('foo||on[0]=id||eq||1')).toEqual({
+            field: 'foo',
+            select: undefined,
+            on: [{ field: 'id', operator: 'eq', value: 1 }],
+          });
+        });
+        it('should read all the conditions placed right after the relation', () => {
+          expect(parseJoin('foo||on[0]=id||in||1,2,on[1]=bar||isnull')).toEqual({
+            field: 'foo',
+            select: undefined,
+            on: [
+              { field: 'id', operator: 'in', value: [1, 2] },
+              { field: 'bar', operator: 'isnull', value: '' },
+            ],
+          });
+        });
+        it('should read conditions after an empty fields part', () => {
+          expect(parseJoin('foo||||on[0]=id||eq||1,on[1]=bar||isnull')).toEqual({
+            field: 'foo',
+            select: undefined,
+            on: [
+              { field: 'id', operator: 'eq', value: 1 },
+              { field: 'bar', operator: 'isnull', value: '' },
+            ],
+          });
+        });
+        it('should still read fields whose name starts with "on"', () => {
+          expect(parseJoin('foo||on,online,only')).toEqual({
+            field: 'foo',
+            select: ['on', 'online', 'only'],
+            on: undefined,
+          });
+        });
+        it('should parse what the builder generates without select', () => {
+          const on: QueryFilter[] = [
+            { field: 'id', operator: 'in', value: [1, 2, 3] },
+            { field: 'age', operator: 'between', value: [18, 30] },
+          ];
+          const qb = RequestQueryBuilder.create().setJoin({ field: 'foo', on });
+          expect(parseJoin(qb.queryObject.join[0])).toEqual({
+            field: 'foo',
+            select: undefined,
+            on,
+          });
+        });
+      });
+
       describe('#parse sort', () => {
         it('should set empty array, 1', () => {
           const query = { sort: '' };
