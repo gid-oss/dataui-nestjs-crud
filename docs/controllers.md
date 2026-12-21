@@ -127,8 +127,8 @@ That's it.
 
 > `GET /heroes` > `GET /heroes/:heroId/perks`
 
-_Result:_ array of resources | pagination object with data
-_Status Codes:_ 200
+_Result:_ array of resources | pagination object with data | error object
+_Status Codes:_ 200 | 400
 
 ### Get one resource
 
@@ -136,7 +136,7 @@ _Status Codes:_ 200
 
 _Request Params:_ `:id` - some resource field (slug)
 _Result:_ resource object | error object
-_Status Codes:_ 200 | 404
+_Status Codes:_ 200 | 400 | 404
 
 ### Create one resource
 

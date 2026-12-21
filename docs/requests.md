@@ -71,6 +71,8 @@ _Example:_
 
 Adds a search condition as a JSON string to you request. You can combine `$and`, `$or` and `$not` and use any [condition](#filter-conditions) you need. Make sure it's being sent encoded or just use [`RequestQueryBuilder`](#frontend-usage)
 
+**_Notice:_** The fields follow the same rule as in [filter](#filter): a field that is not a column of the resource or of a joined relation is answered with status `400`.
+
 _Syntax:_
 
 > ?s={"name": "Michael"}
@@ -139,6 +141,8 @@ _Syntax:_
 
 **_Notice:_** Using nested filter shall join relation first.
 
+**_Notice:_** A field must be a column of the resource, or a column of a relation joined in the same request (`relation.field`, where `relation` is the name of the relation or its `alias` from [CrudOptions](https://github.com/dataui/crud/wiki/Controllers#join)). Any other field is answered with status `400` (`Invalid column name`).
+
 _Examples:_
 
 > ?filter=**name**||**\$eq**||**batman**
@@ -157,7 +161,7 @@ _Syntax:_
 
 > ?or=**field**||**\$condition**||**value**
 
-It uses the same [filter conditions](#filter-conditions).
+It uses the same [filter conditions](#filter-conditions), and the same rule on fields as [filter](#filter).
 
 _Rules and examples:_
 
@@ -194,6 +198,8 @@ _Examples:_
 
 > ?sort=**name**,**ASC**&sort=**id**,**DESC**
 
+**_Notice:_** As in [filter](#filter), a field must be a column of the resource or of a relation joined in the same request. Any other field is answered with status `400`.
+
 ### join
 
 Receive joined relational objects in GET result (with all or selected fields). You can join as many relations as allowed in your [CrudOptions](https://github.com/dataui/crud/wiki/Controllers#join).
@@ -218,6 +224,8 @@ _Examples:_
 
 **_Notice:_** primary field/column always persists in relational objects. To use nested relations, the parent level **MUST** be set before the child level like example above.
 
+**_Notice:_** A relation that is not allowed in [CrudOptions](https://github.com/dataui/crud/wiki/Controllers#join), a nested relation whose parent level is not joined and a relation asked twice are left out of the query: the request is still answered, without them.
+
 ### New Feature: Join Condition (on clause)
 
 The join parameter now supports specifying a WHERE condition within the ON clause of the join using the on property. This allows for more granular control over the joined data.
@@ -235,6 +243,8 @@ This query will join the `Post` entity with its related `Author` entity, but it 
 - The `isActive` field is set to `true`.
 - The `profilePicture` field is `null`.
 
+**_Notice:_** The fields of the conditions must be columns of the resource, of the joined relation or of a relation joined before it. Any other field, or conditions that are not written as `on[0]=...`, `on[1]=...`, are answered with status `400`.
+
 ### limit
 
 Receive `N` amount of entities.
@@ -246,6 +256,8 @@ _Syntax:_
 _Example:_
 
 > ?limit=**10**
+
+**_Notice:_** `limit`, `offset` and `page` must be integers, zero or more. A negative value or a decimal one is answered with status `400`.
 
 ### offset
 
