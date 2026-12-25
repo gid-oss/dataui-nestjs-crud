@@ -1,11 +1,9 @@
-import { RequestMethod } from '@nestjs/common';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import {
   getOwnPropNames,
   isArrayFull,
   isEqual,
   isFalse,
-  isFunction,
   isIn,
   isNil,
   isObjectFull,
@@ -16,27 +14,20 @@ import deepmerge from 'deepmerge';
 
 import { CrudActions, CrudValidationGroups } from '../enums';
 import { CrudRequestInterceptor, CrudResponseInterceptor } from '../interceptors';
-import { BaseRoute, CrudOptions, CrudRequest, MergedCrudOptions } from '../interfaces';
+import { BaseRoute, CrudOptions, MergedCrudOptions } from '../interfaces';
 import { CrudConfigService } from '../module';
 import { BaseRouteName } from '../types';
 import { R } from './reflection.helper';
+import { createRoutesSchema } from './routes-schema';
+import { generateRouteMethod } from './route-method-generator';
 import { SerializeHelper } from './serialize.helper';
 import { Swagger } from './swagger.helper';
+import { SwaggerMetadataGenerator } from './swagger-metadata.generator';
 import { Validation } from './validation.helper';
-
-export interface SwaggerModels {
-  get?: any;
-  getMany?: any;
-  create?: any;
-  update?: any;
-  replace?: any;
-  delete?: any;
-  recover?: any;
-}
 
 export class CrudRoutesFactory {
   protected options: MergedCrudOptions;
-  protected swaggerModels: SwaggerModels = {};
+  private swaggerGenerator: SwaggerMetadataGenerator;
 
   constructor(protected target: any, options: CrudOptions) {
     this.options = options;
@@ -76,6 +67,12 @@ export class CrudRoutesFactory {
   protected create() {
     const routesSchema = this.getRoutesSchema();
     this.mergeOptions();
+    this.swaggerGenerator = new SwaggerMetadataGenerator(
+      this.targetProto,
+      this.options,
+      this.modelName,
+      this.modelType,
+    );
     this.setResponseModels();
     this.createRoutes(routesSchema);
     this.overrideRoutes(routesSchema);
@@ -137,9 +134,7 @@ export class CrudRoutesFactory {
     // set serialize
     const serialize = isObjectFull(this.options.serialize) ? this.options.serialize : {};
     this.options.serialize = { ...CrudConfigService.config.serialize, ...serialize };
-    this.options.serialize.get = isFalse(this.options.serialize.get)
-      ? false
-      : this.options.serialize.get || this.modelType;
+    this.options.serialize.get = this.resolveSerialize(this.options.serialize.get);
     this.options.serialize.getMany = isFalse(this.options.serialize.getMany)
       ? false
       : this.options.serialize.getMany
@@ -147,22 +142,26 @@ export class CrudRoutesFactory {
       : isFalse(this.options.serialize.get)
       ? /* istanbul ignore next */ false
       : SerializeHelper.createGetManyDto(this.options.serialize.get, this.modelName);
-    this.options.serialize.create = isFalse(this.options.serialize.create)
-      ? false
-      : this.options.serialize.create || this.modelType;
-    this.options.serialize.update = isFalse(this.options.serialize.update)
-      ? false
-      : this.options.serialize.update || this.modelType;
-    this.options.serialize.replace = isFalse(this.options.serialize.replace)
-      ? false
-      : this.options.serialize.replace || this.modelType;
-    this.options.serialize.delete =
-      isFalse(this.options.serialize.delete) ||
-      !this.options.routes.deleteOneBase.returnDeleted
-        ? false
-        : this.options.serialize.delete || this.modelType;
+    this.options.serialize.create = this.resolveSerialize(this.options.serialize.create);
+    this.options.serialize.update = this.resolveSerialize(this.options.serialize.update);
+    this.options.serialize.replace = this.resolveSerialize(
+      this.options.serialize.replace,
+    );
+    this.options.serialize.delete = this.resolveSerialize(
+      this.options.serialize.delete,
+      !this.options.routes.deleteOneBase.returnDeleted,
+    );
 
     R.setCrudOptions(this.options, this.target);
+  }
+
+  /**
+   * Resolves a serialize option value.
+   * Returns false if explicitly disabled or forceFalse is true,
+   * otherwise returns the value or the default model type.
+   */
+  private resolveSerialize(value: any, forceFalse = false): any {
+    return isFalse(value) || forceFalse ? false : value || this.modelType;
   }
 
   /**
@@ -171,133 +170,7 @@ export class CrudRoutesFactory {
    * @returns
    */
   protected getRoutesSchema(): BaseRoute[] {
-    return [
-      {
-        name: 'getOneBase',
-        path: '/',
-        method: RequestMethod.GET,
-        enable: false,
-        override: false,
-        withParams: true,
-      },
-      {
-        name: 'getManyBase',
-        path: '/',
-        method: RequestMethod.GET,
-        enable: false,
-        override: false,
-        withParams: false,
-      },
-      {
-        name: 'createOneBase',
-        path: '/',
-        method: RequestMethod.POST,
-        enable: false,
-        override: false,
-        withParams: false,
-      },
-      {
-        name: 'createManyBase',
-        path: '/bulk',
-        method: RequestMethod.POST,
-        enable: false,
-        override: false,
-        withParams: false,
-      },
-      {
-        name: 'updateOneBase',
-        path: '/',
-        method: RequestMethod.PATCH,
-        enable: false,
-        override: false,
-        withParams: true,
-      },
-      {
-        name: 'replaceOneBase',
-        path: '/',
-        method: RequestMethod.PUT,
-        enable: false,
-        override: false,
-        withParams: true,
-      },
-      {
-        name: 'deleteOneBase',
-        path: '/',
-        method: RequestMethod.DELETE,
-        enable: false,
-        override: false,
-        withParams: true,
-      },
-      {
-        name: 'recoverOneBase',
-        path: '/recover',
-        method: RequestMethod.PATCH,
-        enable: false,
-        override: false,
-        withParams: true,
-      },
-    ];
-  }
-
-  /**
-   * generate `getManyBase()` method for the controller
-   * note that `this` here will refer to the target i.e. the controller
-   *
-   * the generated method is similar to:
-   * ```
-   *  class UserController{
-   *   getManyBase(req){
-   *    return this.service.getMany(req);
-   *   }
-   *  }
-   * ```
-   */
-  protected getManyBase(name: BaseRouteName) {
-    this.targetProto[name] = function getManyBase(req: CrudRequest) {
-      return this.service.getMany(req);
-    };
-  }
-
-  protected getOneBase(name: BaseRouteName) {
-    this.targetProto[name] = function getOneBase(req: CrudRequest) {
-      return this.service.getOne(req);
-    };
-  }
-
-  protected createOneBase(name: BaseRouteName) {
-    this.targetProto[name] = function createOneBase(req: CrudRequest, dto: any) {
-      return this.service.createOne(req, dto);
-    };
-  }
-
-  protected createManyBase(name: BaseRouteName) {
-    this.targetProto[name] = function createManyBase(req: CrudRequest, dto: any) {
-      return this.service.createMany(req, dto);
-    };
-  }
-
-  protected updateOneBase(name: BaseRouteName) {
-    this.targetProto[name] = function updateOneBase(req: CrudRequest, dto: any) {
-      return this.service.updateOne(req, dto);
-    };
-  }
-
-  protected replaceOneBase(name: BaseRouteName) {
-    this.targetProto[name] = function replaceOneBase(req: CrudRequest, dto: any) {
-      return this.service.replaceOne(req, dto);
-    };
-  }
-
-  protected deleteOneBase(name: BaseRouteName) {
-    this.targetProto[name] = function deleteOneBase(req: CrudRequest) {
-      return this.service.deleteOne(req);
-    };
-  }
-
-  protected recoverOneBase(name: BaseRouteName) {
-    this.targetProto[name] = function recoverOneBase(req: CrudRequest) {
-      return this.service.recoverOne(req);
-    };
+    return createRoutesSchema();
   }
 
   /**
@@ -328,55 +201,6 @@ export class CrudRoutesFactory {
   }
 
   /**
-   * generate Swagger response DTO for each operation
-   * it uses options.serialize for each operation, or the model type (i.e. the entity)
-   * @returns an object contains DTO for each operation
-   * @example
-   * ```
-   * {
-   *  get: UserEntity,
-   *  getMany: createGetManyDto(UserEntity),
-   *  create: UserEntity,
-   *  update: UserEntity,
-   *  replace: UserEntity,
-   *  delete: UserEntity,
-   *  recover: UserEntity,
-   * }
-   * ```
-   */
-  protected setResponseModels() {
-    // if model.type is a function or class, use it
-    // otherwise generate an empty DTO class
-    const modelType = isFunction(this.modelType)
-      ? this.modelType
-      : SerializeHelper.createGetOneResponseDto(this.modelName);
-
-    this.swaggerModels.get = isFunction(this.options.serialize.get)
-      ? this.options.serialize.get
-      : modelType;
-    this.swaggerModels.getMany =
-      this.options.serialize.getMany ||
-      SerializeHelper.createGetManyDto(this.swaggerModels.get, this.modelName);
-    this.swaggerModels.create = isFunction(this.options.serialize.create)
-      ? this.options.serialize.create
-      : modelType;
-    this.swaggerModels.update = isFunction(this.options.serialize.update)
-      ? this.options.serialize.update
-      : modelType;
-    this.swaggerModels.replace = isFunction(this.options.serialize.replace)
-      ? this.options.serialize.replace
-      : modelType;
-    this.swaggerModels.delete = isFunction(this.options.serialize.delete)
-      ? this.options.serialize.delete
-      : modelType;
-    this.swaggerModels.recover = isFunction(this.options.serialize.recover)
-      ? this.options.serialize.recover
-      : modelType;
-
-    Swagger.setExtraModels(this.swaggerModels);
-  }
-
-  /**
    * generate the controller's methods (routers), such as getManyBase(), ...
    * @param routesSchema
    */
@@ -389,8 +213,7 @@ export class CrudRoutesFactory {
     routesSchema.forEach((route) => {
       if (this.canCreateRoute(route.name)) {
         // create base method
-        // call this.getManyBase("getManyBase"), and so on ...
-        this[route.name](route.name);
+        generateRouteMethod(this.targetProto, route.name);
         route.enable = true;
         // set metadata
         this.setBaseRouteMeta(route.name);
@@ -608,62 +431,43 @@ export class CrudRoutesFactory {
   }
 
   /**
-   * add metadata for Swagger's \@ApiOperation() to the method
-   * @param name
+   * generate Swagger response DTO for each operation
+   * delegates to SwaggerMetadataGenerator
    */
-  protected setSwaggerOperation(name: BaseRouteName) {
-    const summary = Swagger.operationsMap(this.modelName)[name];
-    // example: getManyBaseUsersControllerUserEntity
-    const operationId = name + this.targetProto.constructor.name + this.modelName;
-    Swagger.setOperation({ summary, operationId }, this.targetProto[name]);
+  protected setResponseModels(): void {
+    this.swaggerGenerator.setResponseModels();
+  }
+
+  /**
+   * add metadata for Swagger's @ApiOperation() to the method
+   * delegates to SwaggerMetadataGenerator
+   */
+  protected setSwaggerOperation(name: BaseRouteName): void {
+    this.swaggerGenerator.setOperation(name);
   }
 
   /**
    * add metadata for Swagger's path params to the method
-   * i.e. @ApiParam()
-   * @param name
+   * delegates to SwaggerMetadataGenerator
    */
-  protected setSwaggerPathParams(name: BaseRouteName) {
-    const metadata = Swagger.getParams(this.targetProto[name]);
-    // operations that don't need the primary key
-    const withoutPrimary: BaseRouteName[] = [
-      'createManyBase',
-      'createOneBase',
-      'getManyBase',
-    ];
-
-    // true if withoutPrimary[] includes the operation
-    const removePrimary = isIn(name, withoutPrimary);
-
-    // get path params that are not disabled, and not primary key (if removePrimary is true)
-    // for this path `users/:id` the params are ['id']
-    const params = objKeys(this.options.params)
-      .filter((key) => !this.options.params[key].disabled)
-      .filter((key) => !(removePrimary && this.options.params[key].primary))
-      // example: { id: opts.params.id, ... }
-      .reduce((a, c) => ({ ...a, [c]: this.options.params[c] }), {});
-
-    const pathParamsMeta = Swagger.createPathParamsMeta(params);
-    Swagger.setParams([...metadata, ...pathParamsMeta], this.targetProto[name]);
+  protected setSwaggerPathParams(name: BaseRouteName): void {
+    this.swaggerGenerator.setPathParams(name);
   }
 
   /**
-   * add metadata for Swagger's \@ApiQuery()
-   * @param name
+   * add metadata for Swagger's @ApiQuery()
+   * delegates to SwaggerMetadataGenerator
    */
-  protected setSwaggerQueryParams(name: BaseRouteName) {
-    // existing metadata
-    const metadata = Swagger.getParams(this.targetProto[name]);
-    const queryParamsMeta = Swagger.createQueryParamsMeta(name, this.options);
-    Swagger.setParams([...metadata, ...queryParamsMeta], this.targetProto[name]);
+  protected setSwaggerQueryParams(name: BaseRouteName): void {
+    this.swaggerGenerator.setQueryParams(name);
   }
 
-  protected setSwaggerResponseOk(name: BaseRouteName) {
-    const metadata = Swagger.getResponseOk(this.targetProto[name]);
-    const metadataToAdd =
-      Swagger.createResponseMeta(name, this.options, this.swaggerModels) ||
-      /* istanbul ignore next */ {};
-    Swagger.setResponseOk({ ...metadata, ...metadataToAdd }, this.targetProto[name]);
+  /**
+   * add metadata for Swagger's response
+   * delegates to SwaggerMetadataGenerator
+   */
+  protected setSwaggerResponseOk(name: BaseRouteName): void {
+    this.swaggerGenerator.setResponseOk(name);
   }
 
   /**
