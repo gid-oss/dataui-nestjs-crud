@@ -30,7 +30,11 @@
     "cm": "npx git-cz",
     "pub": "npx lerna publish --force-publish",
     "release:publish": "yarn rebuild && npx lerna publish from-package",
-    "typecheck": "npx tsc -p tsconfig.spec.json"
+    "typecheck": "npx tsc -p tsconfig.spec.json",
+    "typecheck:published": "npx tsc -p tsconfig.types.json",
+    "typecheck:published:fixture": "npx tsc -p tsconfig.types.fixture.json",
+    "types:report": "node scripts/public-types-report.cjs",
+    "types:diff": "node scripts/public-types-diff.cjs"
   },
   "config": {
     "commitizen": {

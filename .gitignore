@@ -20,3 +20,9 @@ lerna-debug.log
 # dist
 packages/**/lib
 **/tsconfig.tsbuildinfo
+
+# public types reports
+/.tmp
+/reports
+
+TODO-restant.md

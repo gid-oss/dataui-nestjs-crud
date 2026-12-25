@@ -60,6 +60,14 @@ jobs:
       - name: Build
         run: yarn build
 
+      - name: Verify published type declarations
+        run: |
+          yarn typecheck:published
+          yarn typecheck:published:fixture
+
+      - name: Compare public types with latest published
+        run: yarn types:diff
+
       - name: Typecheck
         run: yarn typecheck
 
