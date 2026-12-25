@@ -25,13 +25,17 @@ export class Validation {
   static getValidationPipe(
     options: CrudOptions,
     group?: CrudValidationGroups,
-  ): ValidationPipe | undefined {
-    return validator && !isFalse(options.validation)
-      ? new ValidationPipe({
-          ...(options.validation || {}),
-          groups: group ? [group] : undefined,
-        })
-      : /* istanbul ignore next */ undefined;
+  ): ValidationPipe {
+    // keeps the 6.0.0 public signature; at runtime this can still be undefined
+    // when validation is disabled, as before
+    return (
+      validator && !isFalse(options.validation)
+        ? new ValidationPipe({
+            ...(options.validation || {}),
+            groups: group ? [group] : undefined,
+          })
+        : /* istanbul ignore next */ undefined
+    ) as ValidationPipe;
   }
 
   /**
