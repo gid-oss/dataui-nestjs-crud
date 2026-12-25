@@ -1,6 +1,6 @@
 {
   "name": "@dataui/crud",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "Nest CRUD for RESTful APIs",
   "license": "MIT",
   "workspaces": [
