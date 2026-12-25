@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.1.0](https://github.com/gid-oss/dataui-nestjs-crud/compare/v6.0.0...v6.1.0) (2026-12-25)
+
+
+### Features
+
+* compile in TypeScript strict mode and publish stricter types ([#94](https://github.com/gid-oss/dataui-nestjs-crud/issues/94)) ([3e6f7be](https://github.com/gid-oss/dataui-nestjs-crud/commit/3e6f7be09dbb7fff14c1acd4810adc7318f2a302))
+
+
+### Bug Fixes
+
+* answer 400 to unknown columns and negative paging ([#98](https://github.com/gid-oss/dataui-nestjs-crud/issues/98)) ([d7d7a79](https://github.com/gid-oss/dataui-nestjs-crud/commit/d7d7a794df12615dfd2f5173370584c0e514d488))
+* **crud-request:** keep all the values and conditions of a join `on` clause ([#95](https://github.com/gid-oss/dataui-nestjs-crud/issues/95)) ([b5327ed](https://github.com/gid-oss/dataui-nestjs-crud/commit/b5327ed3d742f091aa74facc98e952ddebafc8c6))
+
 ## [6.0.0](https://github.com/gid-oss/dataui-nestjs-crud/compare/v5.3.6...v6.0.0) (2026-12-07)
 
 
