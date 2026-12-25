@@ -27,7 +27,7 @@ import { Validation } from './validation.helper';
 
 export class CrudRoutesFactory {
   protected options: MergedCrudOptions;
-  private swaggerGenerator: SwaggerMetadataGenerator;
+  private swaggerGenerator!: SwaggerMetadataGenerator;
 
   constructor(protected target: any, options: CrudOptions) {
     this.options = options;
@@ -149,7 +149,7 @@ export class CrudRoutesFactory {
     );
     this.options.serialize.delete = this.resolveSerialize(
       this.options.serialize.delete,
-      !this.options.routes.deleteOneBase.returnDeleted,
+      !this.options.routes.deleteOneBase!.returnDeleted,
     );
 
     R.setCrudOptions(this.options, this.target);

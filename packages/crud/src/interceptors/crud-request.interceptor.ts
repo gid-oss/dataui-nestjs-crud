@@ -34,7 +34,7 @@ export class CrudRequestInterceptor
         const { ctrlOptions, crudOptions, action } = this.getCrudInfo(context);
         const parser = RequestQueryParser.create();
 
-        parser.parseQuery(req.query, crudOptions.operators.custom);
+        parser.parseQuery(req.query, crudOptions.operators!.custom);
 
         let auth: { filter?: any; or?: any; auth?: any } | null = null;
         if (!isNil(ctrlOptions)) {

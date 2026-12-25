@@ -28,26 +28,26 @@ export class SwaggerMetadataGenerator {
       ? this.modelType
       : SerializeHelper.createGetOneResponseDto(this.modelName);
 
-    this.swaggerModels.get = isFunction(this.options.serialize.get)
-      ? this.options.serialize.get
+    this.swaggerModels.get = isFunction(this.options.serialize!.get)
+      ? this.options.serialize!.get
       : modelType;
     this.swaggerModels.getMany =
-      this.options.serialize.getMany ||
+      this.options.serialize!.getMany ||
       SerializeHelper.createGetManyDto(this.swaggerModels.get, this.modelName);
-    this.swaggerModels.create = isFunction(this.options.serialize.create)
-      ? this.options.serialize.create
+    this.swaggerModels.create = isFunction(this.options.serialize!.create)
+      ? this.options.serialize!.create
       : modelType;
-    this.swaggerModels.update = isFunction(this.options.serialize.update)
-      ? this.options.serialize.update
+    this.swaggerModels.update = isFunction(this.options.serialize!.update)
+      ? this.options.serialize!.update
       : modelType;
-    this.swaggerModels.replace = isFunction(this.options.serialize.replace)
-      ? this.options.serialize.replace
+    this.swaggerModels.replace = isFunction(this.options.serialize!.replace)
+      ? this.options.serialize!.replace
       : modelType;
-    this.swaggerModels.delete = isFunction(this.options.serialize.delete)
-      ? this.options.serialize.delete
+    this.swaggerModels.delete = isFunction(this.options.serialize!.delete)
+      ? this.options.serialize!.delete
       : modelType;
-    this.swaggerModels.recover = isFunction(this.options.serialize.recover)
-      ? this.options.serialize.recover
+    this.swaggerModels.recover = isFunction(this.options.serialize!.recover)
+      ? this.options.serialize!.recover
       : modelType;
 
     Swagger.setExtraModels(this.swaggerModels);
@@ -76,9 +76,9 @@ export class SwaggerMetadataGenerator {
     const removePrimary = isIn(name, withoutPrimary);
 
     const params = objKeys(this.options.params)
-      .filter((key) => !this.options.params[key].disabled)
-      .filter((key) => !(removePrimary && this.options.params[key].primary))
-      .reduce((a, c) => ({ ...a, [c]: this.options.params[c] }), {});
+      .filter((key) => !this.options.params![key]!.disabled)
+      .filter((key) => !(removePrimary && this.options.params![key]!.primary))
+      .reduce((a, c) => ({ ...a, [c]: this.options.params![c] }), {});
 
     const pathParamsMeta = Swagger.createPathParamsMeta(params);
     Swagger.setParams([...metadata, ...pathParamsMeta], this.targetProto[name]);

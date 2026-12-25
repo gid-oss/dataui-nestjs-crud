@@ -38,10 +38,10 @@ export function generateRouteMethod(targetProto: any, name: BaseRouteName): void
   const hasDto = ROUTES_WITH_DTO.has(name);
 
   const handler = hasDto
-    ? function (req: CrudRequest, dto: any) {
+    ? function (this: any, req: CrudRequest, dto: any) {
         return this.service[serviceMethod](req, dto);
       }
-    : function (req: CrudRequest) {
+    : function (this: any, req: CrudRequest) {
         return this.service[serviceMethod](req);
       };
 
