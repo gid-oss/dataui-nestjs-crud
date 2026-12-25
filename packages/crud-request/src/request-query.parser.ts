@@ -74,7 +74,7 @@ export class RequestQueryParser implements ParsedRequestParams {
   // `in`, `between` and the like: only split where a new `on` key starts.
   private _joinConditionParseOptions: IParseOptions = {
     delimiter: new RegExp(
-      this._options.delimStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+      this._options.delimStr!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
         '(?=on(?:\\[\\d*\\])?=)',
     ),
   };

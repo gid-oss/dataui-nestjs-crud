@@ -53,7 +53,7 @@ describe('#crud', () => {
     });
 
     describe('#getTake', () => {
-      const parsed = (limit: number): any => ({ limit });
+      const parsed = (limit: number | undefined): any => ({ limit });
 
       it('should return the limit of the request', () => {
         expect(service.getTake(parsed(3), {})).toBe(3);

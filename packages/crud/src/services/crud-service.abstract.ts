@@ -94,11 +94,14 @@ export abstract class CrudService<T, DTO = T> {
    * @param take
    */
   getSkip(query: ParsedRequestParams, take: number | null): number | null {
-    return query.page && take
-      ? take * (query.page - 1)
-      : query.offset
-      ? query.offset
-      : null;
+    if (query.page! > 0 && take) {
+      return take * (query.page! - 1);
+    }
+    if (query.offset! > 0) {
+      return query.offset!;
+    }
+
+    return null;
   }
 
   /**

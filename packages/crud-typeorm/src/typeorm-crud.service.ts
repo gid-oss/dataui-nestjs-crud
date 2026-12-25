@@ -367,20 +367,24 @@ export class TypeOrmCrudService<T extends ObjectLiteral> extends CrudService<
     /* istanbul ignore else */
     if (many) {
       // set sort (order by)
-      const sort = this.getSort(parsed, options.query!);
+      const sort = this.getSort(parsed, options.query!, columns);
       builder.orderBy(sort);
 
       // set take
       const take = this.getTake(parsed, options.query!);
       /* istanbul ignore else */
-      if (isFinite(take!)) {
+      if (Number.isFinite(take)) {
         builder.take(take!);
       }
 
       // set skip
       const skip = this.getSkip(parsed, take);
       /* istanbul ignore else */
-      if (isFinite(skip!)) {
+      if (Number.isFinite(skip)) {
+        // `page` times `limit` may be more than a database takes as an offset
+        if (!Number.isSafeInteger(skip)) {
+          this.throwBadRequestException('Invalid page. Out of range');
+        }
         builder.skip(skip!);
       }
     }
@@ -667,7 +671,8 @@ export class TypeOrmCrudService<T extends ObjectLiteral> extends CrudService<
     // A nested relation is joined after the relation it starts from. Checked before
     // the metadata is read, which keeps what it finds.
     if (parentField) {
-      const parentAlias = joinOptions[parentField]?.alias || parentField.split('.').pop();
+      const parentAlias =
+        joinOptions[parentField]?.alias || parentField.split('.').pop()!;
 
       if (!columns.has(parentAlias)) {
         return true;
@@ -1048,14 +1053,14 @@ export class TypeOrmCrudService<T extends ObjectLiteral> extends CrudService<
       return [];
     }
     if (isArrayFull(search.$not)) {
-      return this.getSearchListFields(search.$not);
+      return this.getSearchListFields(search.$not!);
     }
     if (isArrayFull(search.$and)) {
-      return this.getSearchListFields(search.$and);
+      return this.getSearchListFields(search.$and!);
     }
     if (isArrayFull(search.$or)) {
       const fields = objKeys(search).filter((key) => key !== '$or');
-      return [...fields, ...this.getSearchListFields(search.$or)];
+      return [...fields, ...this.getSearchListFields(search.$or!)];
     }
 
     return objKeys(search);
@@ -1097,9 +1102,9 @@ export class TypeOrmCrudService<T extends ObjectLiteral> extends CrudService<
     }
 
     const path = field.split('.');
-    const column = path.pop();
-    const alias = path.length ? path.pop() : this.alias;
-    const known = columns.has(alias) && columns.get(alias).includes(column);
+    const column = path.pop()!;
+    const alias = path.length ? path.pop()! : this.alias;
+    const known = columns.has(alias) && columns.get(alias)!.includes(column);
 
     if (!known) {
       this.throwBadRequestException(`Invalid column name: "${field}"`);
