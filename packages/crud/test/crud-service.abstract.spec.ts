@@ -46,14 +46,14 @@ describe('#crud', () => {
           pageCount: 1,
           total: 100,
         };
-        expect(service.createPageInfo([], 100, undefined, undefined)).toMatchObject(
+        expect(service.createPageInfo([], 100, undefined!, undefined!)).toMatchObject(
           expected,
         );
       });
     });
 
     describe('#getTake', () => {
-      const parsed = (limit: number): any => ({ limit });
+      const parsed = (limit: number | undefined): any => ({ limit });
 
       it('should return the limit of the request', () => {
         expect(service.getTake(parsed(3), {})).toBe(3);

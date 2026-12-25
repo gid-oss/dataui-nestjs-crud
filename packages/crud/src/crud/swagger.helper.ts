@@ -144,7 +144,7 @@ export class Swagger {
           }
 
           return {
-            [HttpStatus.OK]: query.alwaysPaginate
+            [HttpStatus.OK]: query!.alwaysPaginate
               ? {
                   description: 'Get paginated response',
                   type: swaggerModels.getMany,
@@ -207,7 +207,7 @@ export class Swagger {
           /* istanbul ignore if */
           if (oldVersion) {
             return {
-              [HttpStatus.OK]: routes.deleteOneBase.returnDeleted
+              [HttpStatus.OK]: routes!.deleteOneBase!.returnDeleted
                 ? {
                     type: swaggerModels.delete,
                   }
@@ -215,7 +215,7 @@ export class Swagger {
             };
           }
           return {
-            [HttpStatus.OK]: routes.deleteOneBase.returnDeleted
+            [HttpStatus.OK]: routes!.deleteOneBase!.returnDeleted
               ? {
                   description: 'Delete one base response',
                   schema: { $ref: swagger.getSchemaPath(swaggerModels.delete.name) },
@@ -228,7 +228,7 @@ export class Swagger {
           /* istanbul ignore if */
           if (oldVersion) {
             return {
-              [HttpStatus.OK]: routes.recoverOneBase.returnRecovered
+              [HttpStatus.OK]: routes!.recoverOneBase!.returnRecovered
                 ? {
                     type: swaggerModels.delete,
                   }
@@ -236,7 +236,7 @@ export class Swagger {
             };
           }
           return {
-            [HttpStatus.OK]: routes.recoverOneBase.returnRecovered
+            [HttpStatus.OK]: routes!.recoverOneBase!.returnRecovered
               ? {
                   description: 'Recover one base response',
                   schema: { $ref: swagger.getSchemaPath(swaggerModels.recover.name) },
@@ -451,7 +451,7 @@ export class Swagger {
 
     switch (name) {
       case 'getManyBase':
-        return options.query.softDelete
+        return options.query!.softDelete
           ? [
               fieldsMeta,
               searchMeta,
@@ -478,7 +478,7 @@ export class Swagger {
               cacheMeta,
             ];
       case 'getOneBase':
-        return options.query.softDelete
+        return options.query!.softDelete
           ? [fieldsMeta, joinMeta, cacheMeta, includeDeletedMeta]
           : [fieldsMeta, joinMeta, cacheMeta];
       default:
@@ -496,13 +496,13 @@ export class Swagger {
 
     // get the default name for the query param
     const name = (n) => {
-      const selected = qbOptions.paramNamesMap[n];
+      const selected = qbOptions.paramNamesMap![n];
       return isString(selected) ? selected : selected[0];
     };
 
     return {
-      delim: qbOptions.delim,
-      delimStr: qbOptions.delimStr,
+      delim: qbOptions.delim!,
+      delimStr: qbOptions.delimStr!,
       fields: name('fields'),
       search: name('search'),
       filter: name('filter'),

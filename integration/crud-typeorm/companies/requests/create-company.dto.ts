@@ -5,15 +5,15 @@ export class CreateCompanyDto {
   @ApiProperty({ type: 'string' })
   @IsString()
   @MaxLength(100)
-  name: string;
+  name!: string;
 
   @ApiProperty({ type: 'string' })
   @IsString()
   @MaxLength(100)
-  domain: string;
+  domain!: string;
 
   @ApiProperty({ type: 'string' })
   @IsString()
   @MaxLength(100)
-  description: string;
+  description!: string;
 }

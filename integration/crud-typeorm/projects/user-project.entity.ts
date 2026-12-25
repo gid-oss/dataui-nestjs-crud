@@ -19,11 +19,11 @@ export class UserProject {
     persistence: false,
     onDelete: 'CASCADE',
   })
-  public project: Project;
+  public project!: Project;
 
   @ManyToOne((type) => User, (el) => el.userProjects, {
     // primary: true,
     persistence: false,
   })
-  public user: User;
+  public user!: User;
 }

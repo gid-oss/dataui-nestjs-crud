@@ -23,13 +23,13 @@ describe('#crud', () => {
     const parseGroups = (value: string): string[] => (value ? value.split(',') : []);
 
     class SecretModel {
-      id: number;
+      id!: number;
 
       @Expose({ groups: ['admin'] })
-      secret: string;
+      secret!: string;
 
       @Expose({ groups: ['member', 'admin'] })
-      nickname: string;
+      nickname!: string;
     }
 
     const createModel = (id: number): SecretModel => {

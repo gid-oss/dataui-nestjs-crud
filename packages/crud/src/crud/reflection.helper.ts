@@ -31,7 +31,7 @@ export class R {
     metadataKey: any,
     metadataValue: any,
     target: Object,
-    propertyKey: string | symbol = undefined,
+    propertyKey: string | symbol | undefined = undefined,
   ) {
     if (propertyKey) {
       Reflect.defineMetadata(metadataKey, metadataValue, target, propertyKey);
@@ -43,7 +43,7 @@ export class R {
   static get<T extends any>(
     metadataKey: any,
     target: Object,
-    propertyKey: string | symbol = undefined,
+    propertyKey: string | symbol | undefined = undefined,
   ): T {
     return propertyKey
       ? Reflect.getMetadata(metadataKey, target, propertyKey)
@@ -55,7 +55,7 @@ export class R {
     index: number,
     /* istanbul ignore next */
     pipes: any[] = [],
-    data = undefined,
+    data: any = undefined,
   ): any {
     return {
       [`${paramtype}${CUSTOM_ROUTE_AGRS_METADATA}:${index}`]: {
@@ -72,7 +72,7 @@ export class R {
     index: number,
     /* istanbul ignore next */
     pipes: any[] = [],
-    data = undefined,
+    data: any = undefined,
   ): any {
     return {
       [`${paramtype}:${index}`]: {
