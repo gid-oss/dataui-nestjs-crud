@@ -5,8 +5,17 @@ import { MergedCrudOptions, ParamsOptions } from '../interfaces';
 import { BaseRouteName } from '../types';
 import { safeRequire } from '../util';
 import { R } from './reflection.helper';
-import { SwaggerModels } from '.';
 const pluralize = require('pluralize');
+
+export interface SwaggerModels {
+  get?: any;
+  getMany?: any;
+  create?: any;
+  update?: any;
+  replace?: any;
+  delete?: any;
+  recover?: any;
+}
 
 export const swagger = safeRequire('@nestjs/swagger', () => require('@nestjs/swagger'));
 // @nestjs/swagger 11 and later export the constants from the entry point and no longer
@@ -14,7 +23,7 @@ export const swagger = safeRequire('@nestjs/swagger', () => require('@nestjs/swa
 export const swaggerConst =
   swagger && swagger.DECORATORS
     ? swagger
-    : safeRequire('@nestjs/swagger/dist/constants', () =>
+    : /* istanbul ignore next */ safeRequire('@nestjs/swagger/dist/constants', () =>
         require('@nestjs/swagger/dist/constants'),
       );
 export const swaggerPkgJson = safeRequire('@nestjs/swagger/package.json', () =>
@@ -279,6 +288,72 @@ export class Swagger {
   }
 
   /**
+   * Creates Swagger metadata for a single query parameter.
+   * Handles both legacy (Swagger < 4) and modern (OpenAPI 3) formats.
+   *
+   * @param name - The query parameter name
+   * @param description - The parameter description (with docs link)
+   * @param oldVersion - Whether to use legacy Swagger 2.0 format
+   * @param type - The schema type preset
+   */
+  private static createQueryParamMeta(
+    name: string,
+    description: string,
+    oldVersion: boolean,
+    type: 'string' | 'array-csv' | 'array-multi' | 'integer' | 'integer-bool',
+  ): any {
+    const base = { name, description, required: false, in: 'query' };
+
+    if (oldVersion) {
+      switch (type) {
+        case 'string':
+          return { ...base, type: 'string' };
+        case 'array-csv':
+          return {
+            ...base,
+            type: 'array',
+            items: { type: 'string' },
+            collectionFormat: 'csv',
+          };
+        case 'array-multi':
+          return {
+            ...base,
+            type: 'array',
+            items: { type: 'string' },
+            collectionFormat: 'multi',
+          };
+        case 'integer':
+          return { ...base, type: 'integer' };
+        case 'integer-bool':
+          return { ...base, type: 'integer', minimum: 0, maximum: 1 };
+      }
+    }
+
+    switch (type) {
+      case 'string':
+        return { ...base, schema: { type: 'string' } };
+      case 'array-csv':
+        return {
+          ...base,
+          schema: { type: 'array', items: { type: 'string' } },
+          style: 'form',
+          explode: false,
+        };
+      case 'array-multi':
+        return {
+          ...base,
+          schema: { type: 'array', items: { type: 'string' } },
+          style: 'form',
+          explode: true,
+        };
+      case 'integer':
+        return { ...base, schema: { type: 'integer' } };
+      case 'integer-bool':
+        return { ...base, schema: { type: 'integer', minimum: 0, maximum: 1 } };
+    }
+  }
+
+  /**
    * generate metadata for Swagger's \@ApiQuery()
    * @param name
    * @param options
@@ -290,10 +365,7 @@ export class Swagger {
       return [];
     }
 
-    // the default queryBuilder options
     const {
-      delim: d,
-      delimStr: coma,
       fields,
       search,
       filter,
@@ -310,224 +382,72 @@ export class Swagger {
     const docsLink = (a: string) =>
       `<a href="https://github.com/nestjsx/crud/wiki/Requests#${a}" target="_blank">Docs</a>`;
 
-    // Swagger docs for `?fields=`
-    const fieldsMetaBase = {
-      name: fields,
-      description: `Selects resource fields. ${docsLink('select')}`,
-      required: false,
-      in: 'query',
-    };
-    const fieldsMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...fieldsMetaBase,
-          type: 'array',
-          items: {
-            type: 'string',
-          },
-          collectionFormat: 'csv',
-        }
-      : {
-          ...fieldsMetaBase,
-          schema: {
-            type: 'array',
-            items: {
-              type: 'string',
-            },
-          },
-          style: 'form',
-          explode: false,
-        };
-
-    // Swagger docs for `?search=`
-    const searchMetaBase = {
-      name: search,
-      description: `Adds search condition. ${docsLink('search')}`,
-      required: false,
-      in: 'query',
-    };
-    const searchMeta = oldVersion
-      ? /* istanbul ignore next */ { ...searchMetaBase, type: 'string' }
-      : { ...searchMetaBase, schema: { type: 'string' } };
-
-    // Swagger docs for `?filter=`
-    const filterMetaBase = {
-      name: filter,
-      description: `Adds filter condition. ${docsLink('filter')}`,
-      required: false,
-      in: 'query',
-    };
-    const filterMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...filterMetaBase,
-          items: {
-            type: 'string',
-          },
-          type: 'array',
-          collectionFormat: 'multi',
-        }
-      : {
-          ...filterMetaBase,
-          schema: {
-            type: 'array',
-            items: {
-              type: 'string',
-            },
-          },
-          style: 'form',
-          explode: true,
-        };
-
-    // Swagger docs for `?or=`
-    const orMetaBase = {
-      name: or,
-      description: `Adds OR condition. ${docsLink('or')}`,
-      required: false,
-      in: 'query',
-    };
-    const orMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...orMetaBase,
-          items: {
-            type: 'string',
-          },
-          type: 'array',
-          collectionFormat: 'multi',
-        }
-      : {
-          ...orMetaBase,
-          schema: {
-            type: 'array',
-            items: {
-              type: 'string',
-            },
-          },
-          style: 'form',
-          explode: true,
-        };
-
-    // Swagger docs for `?sort=`
-    const sortMetaBase = {
-      name: sort,
-      description: `Adds sort by field. ${docsLink('sort')}`,
-      required: false,
-      in: 'query',
-    };
-    const sortMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...sortMetaBase,
-          items: {
-            type: 'string',
-          },
-          type: 'array',
-          collectionFormat: 'multi',
-        }
-      : {
-          ...sortMetaBase,
-          schema: {
-            type: 'array',
-            items: {
-              type: 'string',
-            },
-          },
-          style: 'form',
-          explode: true,
-        };
-
-    // Swagger docs for `?join=`
-    const joinMetaBase = {
-      name: join,
-      description: `Adds relational resources. ${docsLink('join')}`,
-      required: false,
-      in: 'query',
-    };
-    const joinMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...joinMetaBase,
-          items: {
-            type: 'string',
-          },
-          type: 'array',
-          collectionFormat: 'multi',
-        }
-      : {
-          ...joinMetaBase,
-          schema: {
-            type: 'array',
-            items: {
-              type: 'string',
-            },
-          },
-          style: 'form',
-          explode: true,
-        };
-
-    // Swagger docs for `?limit=`
-    const limitMetaBase = {
-      name: limit,
-      description: `Limit amount of resources. ${docsLink('limit')}`,
-      required: false,
-      in: 'query',
-    };
-    const limitMeta = oldVersion
-      ? /* istanbul ignore next */ { ...limitMetaBase, type: 'integer' }
-      : { ...limitMetaBase, schema: { type: 'integer' } };
-
-    // Swagger docs for `?offset=`
-    const offsetMetaBase = {
-      name: offset,
-      description: `Offset amount of resources. ${docsLink('offset')}`,
-      required: false,
-      in: 'query',
-    };
-    const offsetMeta = oldVersion
-      ? /* istanbul ignore next */ { ...offsetMetaBase, type: 'integer' }
-      : { ...offsetMetaBase, schema: { type: 'integer' } };
-
-    // Swagger docs for `?page=`
-    const pageMetaBase = {
-      name: page,
-      description: `Page portion of resources. ${docsLink('page')}`,
-      required: false,
-      in: 'query',
-    };
-    const pageMeta = oldVersion
-      ? /* istanbul ignore next */ { ...pageMetaBase, type: 'integer' }
-      : { ...pageMetaBase, schema: { type: 'integer' } };
-
-    // Swagger docs for `?cache=`
-    const cacheMetaBase = {
-      name: cache,
-      description: `Reset cache (if was enabled). ${docsLink('cache')}`,
-      required: false,
-      in: 'query',
-    };
-    const cacheMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...cacheMetaBase,
-          type: 'integer',
-          minimum: 0,
-          maximum: 1,
-        }
-      : { ...cacheMetaBase, schema: { type: 'integer', minimum: 0, maximum: 1 } };
-
-    // Swagger docs for `?include_deleted=`
-    const includeDeletedMetaBase = {
-      name: includeDeleted,
-      description: `Include deleted. ${docsLink('includeDeleted')}`,
-      required: false,
-      in: 'query',
-    };
-    const includeDeletedMeta = oldVersion
-      ? /* istanbul ignore next */ {
-          ...includeDeletedMetaBase,
-          type: 'integer',
-          minimum: 0,
-          maximum: 1,
-        }
-      : {
-          ...includeDeletedMetaBase,
-          schema: { type: 'integer', minimum: 0, maximum: 1 },
-        };
+    const fieldsMeta = Swagger.createQueryParamMeta(
+      fields,
+      `Selects resource fields. ${docsLink('select')}`,
+      oldVersion,
+      'array-csv',
+    );
+    const searchMeta = Swagger.createQueryParamMeta(
+      search,
+      `Adds search condition. ${docsLink('search')}`,
+      oldVersion,
+      'string',
+    );
+    const filterMeta = Swagger.createQueryParamMeta(
+      filter,
+      `Adds filter condition. ${docsLink('filter')}`,
+      oldVersion,
+      'array-multi',
+    );
+    const orMeta = Swagger.createQueryParamMeta(
+      or,
+      `Adds OR condition. ${docsLink('or')}`,
+      oldVersion,
+      'array-multi',
+    );
+    const sortMeta = Swagger.createQueryParamMeta(
+      sort,
+      `Adds sort by field. ${docsLink('sort')}`,
+      oldVersion,
+      'array-multi',
+    );
+    const joinMeta = Swagger.createQueryParamMeta(
+      join,
+      `Adds relational resources. ${docsLink('join')}`,
+      oldVersion,
+      'array-multi',
+    );
+    const limitMeta = Swagger.createQueryParamMeta(
+      limit,
+      `Limit amount of resources. ${docsLink('limit')}`,
+      oldVersion,
+      'integer',
+    );
+    const offsetMeta = Swagger.createQueryParamMeta(
+      offset,
+      `Offset amount of resources. ${docsLink('offset')}`,
+      oldVersion,
+      'integer',
+    );
+    const pageMeta = Swagger.createQueryParamMeta(
+      page,
+      `Page portion of resources. ${docsLink('page')}`,
+      oldVersion,
+      'integer',
+    );
+    const cacheMeta = Swagger.createQueryParamMeta(
+      cache,
+      `Reset cache (if was enabled). ${docsLink('cache')}`,
+      oldVersion,
+      'integer-bool',
+    );
+    const includeDeletedMeta = Swagger.createQueryParamMeta(
+      includeDeleted,
+      `Include deleted. ${docsLink('includeDeleted')}`,
+      oldVersion,
+      'integer-bool',
+    );
 
     switch (name) {
       case 'getManyBase':
